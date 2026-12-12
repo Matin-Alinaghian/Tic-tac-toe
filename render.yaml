@@ -36,7 +36,6 @@ services:
     name: tictac-arena-web
     runtime: static
     plan: free
-    region: frankfurt
     rootDir: apps/web
     buildCommand: npm i -g bun && bun install --frozen-lockfile && bun run build
     staticPublishPath: dist
