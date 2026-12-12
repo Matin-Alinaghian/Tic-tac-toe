@@ -52,9 +52,26 @@ tested.
 3. React warned about mixing `border` with `borderColor` on board cells; cells now
    set width/style/colour separately.
 
+## Deployment
+
+Live at **https://tic-tac-toe.matinalinaghian.prod.page** on blitz.cloud's free
+plan: one container from the root `Dockerfile` (Bun builds the site, uvicorn
+serves the site and the API on one origin) and a Postgres 17 database the host
+attaches as `DATABASE_URL`. `SECRET_KEY` is set in the app's Environment tab.
+The app sleeps after 30 idle minutes and wakes on the next visit. See
+`docs/DEPLOYMENT.md`.
+
+Checked against the live site with curl: `/api/health` 200 JSON, `/` and `/play`
+200 HTML, a built asset 200, an unknown `/api/...` path 404 JSON, registration
+201 with a token, and `/ws/arena?token=...` answered `101 Switching
+Protocols`.
+
 ## Not verified
 
-- Docker Compose / Dockerfiles (Docker not installed on this machine).
+- The live pages in a browser: this machine reaches only one of the four
+  Cloudflare edge addresses of the zone, so Chromium failed TLS while curl got
+  200. A two-player match on the live site was not played.
+- Docker Compose / Dockerfiles locally (Docker not installed on this machine).
 - npm/Node build path (Node is not installed; Bun was used throughout).
 - Visual pass on every page at every breakpoint (landing checked in browser;
   other pages load but were not reviewed screen by screen).
@@ -172,8 +189,8 @@ These are not exposed as fake buttons anywhere in the UI.
 
 ## Next steps
 
-1. Deploy: Neon Postgres + Render (`render.yaml` is ready); run
-   `alembic upgrade head` in the API start command.
+1. Keep the live deploy current: push, then **Build the newest code** in
+   blitz.cloud. Turn on auto deploy by connecting the GitHub account there.
 2. Move rooms and cups to Redis for multi-worker deployment.
 3. Android client on the same API contract.
 4. A mute action and an audit trail for moderation; admins come from an env list.

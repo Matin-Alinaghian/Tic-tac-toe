@@ -5,7 +5,33 @@
 See `README.md`. Two processes: uvicorn on 8000, Vite on 5173. The Vite dev
 server proxies `/api` and `/ws`, so no CORS work is needed.
 
-## Free hosting: Render
+## Live: blitz.cloud (free, no card)
+
+**https://tic-tac-toe.matinalinaghian.prod.page**
+
+One app, one container, one origin. The root `Dockerfile` builds the site with
+Bun into `/app/web`, then runs uvicorn with `WEB_DIST=/app/web`, so the API also
+serves the site. The socket therefore needs no CORS and no `VITE_*` URL.
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| App (site + API + socket) | blitz.cloud free plan | one container, 128 MB set aside, sleeps after 30 minutes without a visitor |
+| Postgres 17 | blitz.cloud, attached to the app | the host fills `DATABASE_URL` itself; one database on the free plan |
+| `SECRET_KEY` | blitz.cloud, app Environment tab | set once, stored encrypted |
+
+Free-plan behaviour: the first visit after 30 idle minutes waits a few seconds
+while the app wakes. The database sleeps and wakes with the app. Nothing else
+needs a setting: `APP_ENV`, `CORS_ORIGINS` and the `VITE_*` names all keep their
+defaults, which fit one origin.
+
+To redeploy after a push: open the app, then **Build the newest code**. Auto
+deploy on push needs the GitHub account connected to blitz.cloud.
+
+The tables come from `init_db()` (`create_all`) at startup. Alembic is the
+authority for later changes: run `alembic upgrade head` against the same
+`DATABASE_URL` when a migration is added.
+
+## Free hosting: Render (needs a card)
 
 `render.yaml` at the repository root describes three pieces:
 
@@ -43,12 +69,15 @@ with `?sslmode=require`), and set it as `DATABASE_URL` on the API service. The
 backend rewrites it to `postgresql+asyncpg://…?ssl=require` itself, so paste it
 unchanged. Then delete the Render database from the blueprint.
 
-## Docker Compose
+## Docker Compose (kept as a reference)
+
+The stack lives in `docker-compose.reference`, not `docker-compose.yml`, so a
+host that builds from the repository uses the single root `Dockerfile`.
 
 ```bash
 cp .env.example .env
 # set SECRET_KEY to a long random value; optionally set CORS_ORIGINS
-docker compose up --build
+docker compose -f docker-compose.reference up --build
 ```
 
 Services:
@@ -93,12 +122,17 @@ WebSocket upgrade.
 ## Known limits of this config
 
 Docker is not installed on the development machine where this repository was
-built, so `docker compose up` has **not** been executed here. The Dockerfiles,
-Compose file and Nginx config are written and reviewed but unverified. Verify
-them before relying on them.
+built, so the Compose stack has **not** been executed here. Its Dockerfiles and
+Nginx config are written and reviewed but unverified.
 
-The Render/Neon path is written but not executed here either: it needs accounts
-and a push to GitHub. The URL rewrite for Neon is covered by
+The live blitz.cloud deploy did run: the root `Dockerfile` built there, the app
+came online, and `/api/health`, `/`, a deep link, registration, and the arena
+WebSocket upgrade all answered over HTTPS. Two things were not seen there: the
+pages in a browser (this machine cannot reach three of the four Cloudflare edge
+addresses of the zone) and a full two-player match on the live site.
+
+The Render/Neon path needs a card on file even for free services and was not
+executed. The URL rewrite for Neon is covered by
 `backend/tests/test_config_url.py`.
 
 ## Android

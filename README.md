@@ -75,14 +75,15 @@ catalogue. Delete that file to start from scratch.
 
 ## Free hosting
 
-`render.yaml` deploys the API and the static web app to Render, with a free Neon
-Postgres. The steps and the values to fill are in `docs/DEPLOYMENT.md`.
+Live: **https://tic-tac-toe.matinalinaghian.prod.page** (blitz.cloud, free plan,
+one container from the root `Dockerfile` plus a Postgres database).
+`docs/DEPLOYMENT.md` has that path and the Render alternative (`render.yaml`).
 
 ## Docker
 
 ```bash
 cp .env.example .env       # set a real SECRET_KEY
-docker compose up --build  # http://localhost:8080
+docker compose -f docker-compose.reference up --build  # http://localhost:8080
 ```
 
 Compose runs Postgres, Redis, the API, the static web build, and Nginx as the
@@ -97,7 +98,7 @@ backend/app/         FastAPI app (api, auth, games, realtime)
 backend/tests/       pytest suite (engine, auth, API, two-socket realtime)
 docs/                Architecture, API, WebSocket, rules, AI, testing, roadmap
 infrastructure/      Dockerfiles and Nginx config
-docker-compose.yml   Full local stack
+docker-compose.reference  Full local stack (reference; not the deploy path)
 ```
 
 ## Security notes
