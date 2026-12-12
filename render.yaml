@@ -1,7 +1,7 @@
-# Free deployment: Render (API + static web) and Neon (Postgres).
-# 1. Create a Neon project and copy its connection string.
-# 2. In Render, choose New > Blueprint, pick this repository, fill the values
-#    marked `sync: false`, then deploy.
+# Free deployment: Render (API + static web + Postgres).
+# In Render: New > Blueprint, pick this repository, then apply. No values to type.
+# The URLs below assume the service names in this file; if Render gives another
+# hostname, update CORS_ORIGINS, VITE_API_URL and VITE_WS_URL, then redeploy.
 services:
   - type: web
     name: tictac-arena-api
@@ -21,11 +21,11 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: tictac-arena-db
+          property: connectionString
       - key: CORS_ORIGINS
-        sync: false
-      - key: ADMIN_USERNAMES
-        sync: false
+        value: https://tictac-arena-web.onrender.com
       - key: ROOM_GRACE_SECONDS
         value: 60
       # Rooms, the queue and presence live in one process. Keep one worker.
@@ -43,10 +43,17 @@ services:
     autoDeploy: true
     envVars:
       - key: VITE_API_URL
-        sync: false
+        value: https://tictac-arena-api.onrender.com
       - key: VITE_WS_URL
-        sync: false
+        value: wss://tictac-arena-api.onrender.com
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
+
+databases:
+  # Free Render Postgres expires 30 days after creation. Swap DATABASE_URL for a
+  # Neon string before then to keep the data. See docs/DEPLOYMENT.md.
+  - name: tictac-arena-db
+    plan: free
+    region: frankfurt

@@ -5,7 +5,7 @@
 See `README.md`. Two processes: uvicorn on 8000, Vite on 5173. The Vite dev
 server proxies `/api` and `/ws`, so no CORS work is needed.
 
-## Free hosting: Render + Neon
+## Free hosting: Render
 
 `render.yaml` at the repository root describes three pieces:
 
@@ -13,7 +13,7 @@ server proxies `/api` and `/ws`, so no CORS work is needed.
 | --- | --- | --- |
 | API (FastAPI) | Render web service | sleeps after 15 minutes without traffic; first request is slow |
 | Web (static) | Render static site | CDN, SPA rewrite to `index.html` |
-| Postgres | Neon | one free project; the connection string goes into Render |
+| Postgres | Render database | 1 GB; **expires 30 days after creation** |
 
 Because the arena, queue and presence live in process memory, the API must stay
 single-worker. The blueprint sets `WEB_CONCURRENCY=1`.
@@ -21,27 +21,27 @@ single-worker. The blueprint sets `WEB_CONCURRENCY=1`.
 ### Steps
 
 1. Push this repository to GitHub.
-2. Create a Neon project (neon.tech), open **Connect** and copy the connection
-   string. It starts with `postgresql://` and ends with `?sslmode=require`.
-   The backend rewrites it to `postgresql+asyncpg://…?ssl=require` itself, so
-   paste it unchanged.
-3. In Render choose **New > Blueprint**, pick the repository and apply
-   `render.yaml`. When asked, fill:
+2. In Render choose **New > Blueprint**, pick the repository and apply
+   `render.yaml`. Nothing else to type: the blueprint creates the database and
+   passes its connection string to the API as `DATABASE_URL`.
+3. Wait for both deploys. The API runs `alembic upgrade head` before uvicorn, so
+   the database gets every table.
+4. Open the web URL, register, and check `/api/health` on the API URL.
+5. To get the report review screen, add `ADMIN_USERNAMES` (your game usernames,
+   comma separated) to the API service in the dashboard, then redeploy.
 
-   | Variable | Service | Value |
-   | --- | --- | --- |
-   | `DATABASE_URL` | api | the Neon string |
-   | `CORS_ORIGINS` | api | `https://<web service>.onrender.com` |
-   | `ADMIN_USERNAMES` | api | your own username, comma separated |
-   | `VITE_API_URL` | web | `https://<api service>.onrender.com` |
-   | `VITE_WS_URL` | web | `wss://<api service>.onrender.com` |
+The blueprint fills `CORS_ORIGINS`, `VITE_API_URL` and `VITE_WS_URL` with the
+hostnames `tictac-arena-api` and `tictac-arena-web`. If Render gives other
+hostnames (a name is already taken), edit those three variables and redeploy:
+the web build bakes the two `VITE_` values into the bundle.
 
-4. Wait for both deploys. The API runs `alembic upgrade head` before uvicorn, so
-   the Neon database gets every table.
-5. Open the web URL, register, and check `/api/health` on the API URL.
+### Keep the data past 30 days
 
-If a URL is set after the first deploy, redeploy the dependent service: the web
-build bakes `VITE_API_URL` and `VITE_WS_URL` into the bundle.
+The free Render database expires after 30 days. Before that, create a project
+at neon.tech, copy its connection string (starts with `postgresql://`, ends
+with `?sslmode=require`), and set it as `DATABASE_URL` on the API service. The
+backend rewrites it to `postgresql+asyncpg://…?ssl=require` itself, so paste it
+unchanged. Then delete the Render database from the blueprint.
 
 ## Docker Compose
 
