@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import os
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request, WebSocket
+from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.api import achievements as achievements_api
 from app.api import (
@@ -142,3 +144,23 @@ async def social_socket(ws: WebSocket) -> None:
         await ws.close(code=4401)
         return
     await inbox.serve(ws, user_id)
+
+
+# ------------------------------------------------------------ web (optional)
+# A single-container deploy (see Dockerfile) builds the site and points
+# WEB_DIST at it, so the API and the site share one origin. Without the
+# variable, or without the folder, this route only answers 404.
+_web_raw = os.environ.get("WEB_DIST", "").strip()
+_WEB_DIR = Path(_web_raw).resolve() if _web_raw else None
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def web_app(full_path: str) -> FileResponse:
+    if _WEB_DIR is None or not _WEB_DIR.is_dir():
+        raise HTTPException(status_code=404, detail="Not found")
+    if full_path.startswith(("api/", "ws/")):
+        raise HTTPException(status_code=404, detail="Not found")
+    file = (_WEB_DIR / full_path).resolve()
+    if full_path and file.is_file() and _WEB_DIR in file.parents:
+        return FileResponse(file)
+    return FileResponse(_WEB_DIR / "index.html")
