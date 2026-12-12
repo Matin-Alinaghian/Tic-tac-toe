@@ -34,3 +34,6 @@ Thumbs.db
 apps/android/.gradle/
 apps/android/local.properties
 apps/android/**/build/
+
+# local tooling
+.freebuff/
