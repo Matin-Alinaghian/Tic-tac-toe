@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# build output
+dist/
+build/
+*.tsbuildinfo
+
+# browser tests
+playwright-report/
+test-results/
+.blob-report/
+
+# local data & secrets
+.env
+.env.local
+*.db
+*.sqlite3
+backend/data/
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# android
+apps/android/.gradle/
+apps/android/local.properties
+apps/android/**/build/

@@ -1,0 +1,144 @@
+"""TicTac Arena API entry point."""
+
+from __future__ import annotations
+
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, Request, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api import achievements as achievements_api
+from app.api import (
+    auth,
+    chat,
+    daily,
+    friends,
+    games,
+    invites,
+    leaderboard,
+    reports,
+    store,
+    users,
+)
+from app.core.config import settings
+from app.core.security import decode_token
+from app.models import User
+from app.realtime.inbox import inbox
+from app.core.db import init_db
+from app.realtime.arena import arena
+from app.services import ensure_achievement_rows
+from app.core.db import SessionLocal
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await init_db()
+    async with SessionLocal() as session:
+        await ensure_achievement_rows(session)
+        await session.commit()
+    yield
+    await arena.shutdown()
+
+
+app = FastAPI(
+    title="TicTac Arena API",
+    version="0.1.0",
+    description="Accounts, matches, leaderboards and the realtime arena.",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+# --------------------------------------------------------------------- limits
+_WINDOW = 60.0
+_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_LIMITS = {
+    ("POST", "/api/auth/register"): 10,
+    ("POST", "/api/auth/login"): 20,
+    ("POST", "/api/auth/guest"): 15,
+}
+_DEFAULT_LIMIT = 240
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    if settings.app_env == "test":
+        return await call_next(request)
+    client = request.client.host if request.client else "unknown"
+    key = f"{client}:{request.url.path}"
+    limit = _LIMITS.get((request.method, request.url.path), _DEFAULT_LIMIT)
+    now = time.monotonic()
+    bucket = _BUCKETS[key]
+    while bucket and now - bucket[0] > _WINDOW:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Too many requests. Please wait a moment."},
+            headers={"Retry-After": "30"},
+        )
+    bucket.append(now)
+    if len(_BUCKETS) > 5000:  # keep memory bounded
+        _BUCKETS.clear()
+    return await call_next(request)
+
+
+app.include_router(auth.router)
+app.include_router(users.router)
+app.include_router(friends.router)
+app.include_router(chat.router)
+app.include_router(daily.router)
+app.include_router(invites.router)
+app.include_router(reports.router)
+app.include_router(store.router)
+app.include_router(games.router)
+app.include_router(leaderboard.router)
+app.include_router(achievements_api.router)
+
+
+@app.get("/api/health")
+async def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "env": settings.app_env,
+        "rooms": len(arena.rooms),
+        "inbox_connections": inbox.connections,
+    }
+
+
+@app.websocket("/ws/arena")
+async def arena_socket(ws: WebSocket) -> None:
+    await arena.serve(ws)
+
+
+async def _socket_user_id(token: str) -> int | None:
+    try:
+        payload = decode_token(token)
+        user_id = int(payload.get("sub", ""))
+    except Exception:  # noqa: BLE001 - any bad token is the same answer
+        return None
+    async with SessionLocal() as session:
+        user = await session.get(User, user_id)
+    if user is None or not user.is_active or user.is_banned:
+        return None
+    return user_id
+
+
+@app.websocket("/ws/social")
+async def social_socket(ws: WebSocket) -> None:
+    """Signed-in clients keep this open to receive chat and friend events."""
+    user_id = await _socket_user_id(ws.query_params.get("token", ""))
+    if user_id is None:
+        await ws.close(code=4401)
+        return
+    await inbox.serve(ws, user_id)
