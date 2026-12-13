@@ -57,6 +57,9 @@ characters. This blocks payload bloat and nested abuse.
 }
 ```
 
+`board_type` is `classic3`, `classic4`, `classic5`, `ultimate`, `othello` or
+`connect4` (up to 64 cells, so `move_count` stays within the 81 cap).
+
 Response:
 
 ```json
@@ -81,8 +84,10 @@ to its two players only (404 for anyone else). `ReplayOut`:
 }
 ```
 
-Classic moves use `index`; Ultimate moves use `board` and `cell`. Offline and AI
-matches store only their move count, so their replay answers 409.
+Classic and Othello moves use `index`; Connect Four stores the chosen column in
+`index`; Ultimate moves use `board` and `cell`. Othello replays rebuild every
+flip, and Connect Four replays rebuild every drop, from the stored move list.
+Offline and AI matches store only their move count, so their replay answers 409.
 
 ## Leaderboard
 

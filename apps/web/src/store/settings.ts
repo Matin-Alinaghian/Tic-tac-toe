@@ -4,6 +4,8 @@ import type { ThemeId } from '../ui/themes';
 import type { PieceSetId } from '../ui/pieces';
 
 export type MotionSetting = 'full' | 'reduced';
+export type DiceSkin = 'classic' | 'gold' | 'neon';
+export type LudoPawn = 'round' | 'block' | 'gem';
 
 export interface SettingsState {
   theme: ThemeId;
@@ -19,6 +21,12 @@ export interface SettingsState {
   reducedMotionSystem: boolean;
   showTimer: boolean;
   autoRematch: boolean;
+  ludoDice: DiceSkin;
+  ludoPawn: LudoPawn;
+  /** Play screen order. Unknown or missing ids are added at the end. */
+  gameOrder: string[];
+  /** Games the player turned off on the Play screen. */
+  hiddenGames: string[];
   set<K extends keyof SettingsState>(key: K, value: SettingsState[K]): void;
   reset(): void;
 }
@@ -36,6 +44,10 @@ const initial = {
   reducedMotionSystem: false,
   showTimer: true,
   autoRematch: false,
+  ludoDice: 'classic' as DiceSkin,
+  ludoPawn: 'round' as LudoPawn,
+  gameOrder: [] as string[],
+  hiddenGames: [] as string[],
 };
 
 export const useSettings = create<SettingsState>()(

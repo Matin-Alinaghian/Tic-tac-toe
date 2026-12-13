@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 import time
 from collections import defaultdict, deque
@@ -38,6 +40,8 @@ from app.core.db import SessionLocal
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if not logging.getLogger().handlers:
+        logging.basicConfig(level=logging.INFO, format="%(message)s")
     await init_db()
     async with SessionLocal() as session:
         await ensure_achievement_rows(session)
@@ -45,6 +49,8 @@ async def lifespan(_: FastAPI):
     yield
     await arena.shutdown()
 
+
+logger = logging.getLogger("arena.access")
 
 app = FastAPI(
     title="TicTac Arena API",
@@ -60,6 +66,26 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+# ---------------------------------------------------------- security headers
+# Fonts come from Google Fonts; everything else must come from this origin.
+_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob:; "
+    "connect-src 'self' ws: wss:; "
+    "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+)
+_SECURITY_HEADERS = {
+    "Content-Security-Policy": _CSP,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
 
 # --------------------------------------------------------------------- limits
 _WINDOW = 60.0
@@ -93,6 +119,41 @@ async def rate_limit(request: Request, call_next):
     if len(_BUCKETS) > 5000:  # keep memory bounded
         _BUCKETS.clear()
     return await call_next(request)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in _SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    forwarded = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
+    if request.url.scheme == "https" or forwarded == "https":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
+    return response
+
+
+@app.middleware("http")
+async def access_log(request: Request, call_next):
+    started = time.perf_counter()
+    response = await call_next(request)
+    path = request.url.path
+    if not path.startswith("/assets/") and path != "/favicon.ico":
+        logger.info(
+            json.dumps(
+                {
+                    "event": "request",
+                    "method": request.method,
+                    "path": path,
+                    "status": response.status_code,
+                    "ms": round((time.perf_counter() - started) * 1000, 1),
+                    "client": request.client.host if request.client else None,
+                },
+                separators=(",", ":"),
+            )
+        )
+    return response
 
 
 app.include_router(auth.router)

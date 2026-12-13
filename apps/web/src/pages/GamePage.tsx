@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../app/Shell';
 import { Board } from '../ui/Board';
 import { ResultOverlay } from '../ui/ResultOverlay';
 import { Avatar, Segmented, Toggle, useToasts } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { useLocalMatch } from '../game/useLocalMatch';
-import { BOARD_LABELS, type BoardType, type Session } from '../game/session';
+import { bestMove } from '../game/hint';
+import { BOARD_LABELS, type BoardType, type MatchMove, type Session } from '../game/session';
 import type { Difficulty } from '../game/ai';
 import { useAuth } from '../store/auth';
 import { useProgress, XP_RULES } from '../store/progress';
@@ -20,18 +21,51 @@ const BOARD_OPTIONS = [
   { value: 'classic4' as BoardType, label: '4×4' },
   { value: 'classic5' as BoardType, label: '5×5' },
   { value: 'ultimate' as BoardType, label: 'Ultimate' },
+  { value: 'othello' as BoardType, label: 'Othello' },
+  { value: 'connect4' as BoardType, label: 'Connect 4' },
 ];
 
-const DIFFICULTIES: Array<{ value: Difficulty; label: string; hint: string }> = [
-  { value: 'easy', label: 'Easy', hint: 'Plays at random' },
-  { value: 'medium', label: 'Medium', hint: 'Takes wins, blocks threats' },
-  { value: 'hard', label: 'Hard', hint: 'Perfect play on 3×3' },
-  { value: 'expert', label: 'Expert', hint: 'Perfect, deeper search' },
+const DIFFICULTIES: Array<{
+  value: Difficulty;
+  label: string;
+  hint: string;
+  othelloHint: string;
+  connectHint: string;
+}> = [
+  {
+    value: 'easy',
+    label: 'Easy',
+    hint: 'Plays at random',
+    othelloHint: 'Plays at random',
+    connectHint: 'Plays at random',
+  },
+  {
+    value: 'medium',
+    label: 'Medium',
+    hint: 'Takes wins, blocks threats',
+    othelloHint: 'Takes corners and edges',
+    connectHint: 'Takes wins, blocks threats',
+  },
+  {
+    value: 'hard',
+    label: 'Hard',
+    hint: 'Perfect play on 3×3',
+    othelloHint: 'Searches 3 moves ahead',
+    connectHint: 'Searches 5 moves ahead',
+  },
+  {
+    value: 'expert',
+    label: 'Expert',
+    hint: 'Perfect, deeper search',
+    othelloHint: 'Searches 5 moves ahead',
+    connectHint: 'Searches 7 moves ahead',
+  },
 ];
 
 export default function GamePage() {
   const { mode: routeMode } = useParams<{ mode: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const mode: 'ai' | 'local' = routeMode === 'local' ? 'local' : 'ai';
 
   const token = useAuth((s) => s.token);
@@ -47,13 +81,17 @@ export default function GamePage() {
   const customMarks = useSettings((s) => s.customMarks);
   const reduced = useReducedMotion();
 
-  const [boardType, setBoardType] = useState<BoardType>('classic3');
+  const [boardType, setBoardType] = useState<BoardType>(() => {
+    const requested = searchParams.get('board');
+    return requested === 'othello' || requested === 'connect4' ? requested : 'classic3';
+  });
   const [difficulty, setDifficulty] = useState<Difficulty>('hard');
   const [humanMark, setHumanMark] = useState<'X' | 'O'>('X');
   const [timed, setTimed] = useState(false);
   const [starter, setStarter] = useState<'X' | 'O'>('X');
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [xpShown, setXpShown] = useState(0);
+  const [hint, setHint] = useState<MatchMove | null>(null);
 
   const overlayTimer = useRef<number | null>(null);
   useEffect(
@@ -125,15 +163,28 @@ export default function GamePage() {
     [boardType, difficulty, humanMark, mode, push, recordMatch, refresh, token, xpFor],
   );
 
-  const { session, thinking, timeLeft, play, reset, canPlay } = useLocalMatch(
+  const { session, thinking, timeLeft, play, undo, canUndo, reset, canPlay } = useLocalMatch(
     { boardType, mode, difficulty, humanMark, timed },
     onFinish,
   );
+
+  // A hint belongs to one position only.
+  useEffect(() => setHint(null), [session.moves, boardType]);
 
   const rivalName = mode === 'ai' ? `AI · ${difficulty}` : 'Player 2';
   const myName = mode === 'ai' ? user?.display_name ?? displayName : user?.display_name ?? displayName;
   const rivalMark = humanMark === 'X' ? 'O' : 'X';
   const themeMeta = THEME_MAP[theme];
+  const isOthello = boardType === 'othello';
+  const isConnect = boardType === 'connect4';
+  const markName = (mark: 'X' | 'O') =>
+    isOthello ? (mark === 'X' ? 'Black' : 'White') : isConnect ? (mark === 'X' ? 'Red' : 'Yellow') : mark;
+
+  const requestHint = () => {
+    if (session.result.status !== 'playing' || thinking) return;
+    if (mode === 'ai' && session.turn !== humanMark) return;
+    setHint(bestMove(session));
+  };
 
   const rematch = () => {
     const nextStarter = session.result.winner === 'O' ? 'O' : 'X';
@@ -151,7 +202,7 @@ export default function GamePage() {
     session.result.status !== 'playing'
       ? session.result.status === 'draw'
         ? 'Draw'
-        : `${session.result.winner} wins`
+        : `${markName(session.result.winner ?? 'X')} wins`
       : session.turn === humanMark
         ? mode === 'ai'
           ? 'Your turn'
@@ -180,6 +231,7 @@ export default function GamePage() {
             <PlayerPill
               name={mode === 'ai' ? myName : 'Player 1'}
               mark={humanMark}
+              markLabel={markName(humanMark)}
               active={myTurnActive}
               label="You"
             />
@@ -199,6 +251,7 @@ export default function GamePage() {
             <PlayerPill
               name={rivalName}
               mark={rivalMark}
+              markLabel={markName(rivalMark)}
               active={session.turn === rivalMark && session.result.status === 'playing'}
               align="right"
               label={mode === 'ai' ? 'AI' : 'Player 2'}
@@ -217,12 +270,19 @@ export default function GamePage() {
               onPlay={play}
               canPlay={canPlay}
               lastMove={session.last}
+              hintMove={hint}
             />
             <ResultOverlay
               open={overlayOpen && session.result.status !== 'playing'}
               result={session.result}
               myMark={humanMark}
               mode={mode}
+              scores={isOthello ? session.scores : undefined}
+              winnerLabel={
+                (isOthello || isConnect) && session.result.winner
+                  ? markName(session.result.winner)
+                  : undefined
+              }
               xp={xpShown}
               particles={themeMeta.particles}
               reduced={reduced}
@@ -234,9 +294,35 @@ export default function GamePage() {
 
           <div className="mt-2 flex items-center justify-between text-xs" style={{ color: 'var(--textDim)' }}>
             <span>
-              Move {session.moves} · {BOARD_LABELS[boardType]}
+              {isOthello && session.scores
+                ? `Black ${session.scores.X} · White ${session.scores.O} · ${
+                    64 - session.scores.X - session.scores.O
+                  } empty · move ${session.moves}${session.passed ? ' · pass' : ''}`
+                : `Move ${session.moves} · ${BOARD_LABELS[boardType]}`}
+              {session.passed && session.result.status === 'playing' && (
+                <span style={{ color: 'var(--accent2)' }}>
+                  {' '}
+                  · {markName(rivalMark)} has no move
+                </span>
+              )}
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="tta-btn tta-btn-ghost !px-3 !py-1.5 text-xs"
+                onClick={requestHint}
+                disabled={session.result.status !== 'playing' || thinking || (mode === 'ai' && session.turn !== humanMark)}
+              >
+                <Icon name="sparkles" size={13} /> Hint
+              </button>
+              <button
+                type="button"
+                className="tta-btn tta-btn-ghost !px-3 !py-1.5 text-xs"
+                onClick={undo}
+                disabled={!canUndo}
+              >
+                <Icon name="arrowLeft" size={13} /> Undo
+              </button>
               <button type="button" className="tta-btn tta-btn-ghost !px-3 !py-1.5 text-xs" onClick={restart}>
                 <Icon name="refresh" size={13} /> Restart
               </button>
@@ -254,11 +340,15 @@ export default function GamePage() {
             </h2>
             <Segmented value={boardType} options={BOARD_OPTIONS} onChange={(value) => setBoardType(value)} ariaLabel="Board size" />
             <p className="mt-2 text-[0.7rem] leading-relaxed" style={{ color: 'var(--textDim)' }}>
-              {boardType === 'classic3'
-                ? 'Three in a row. The classic.'
-                : boardType === 'ultimate'
-                  ? 'Win small boards to win the big one.'
-                  : 'Four in a row wins. The board grows, so does the search.'}
+              {boardType === 'othello'
+                ? 'Trap rival discs between yours to flip them. Most discs at the end wins.'
+                : boardType === 'connect4'
+                  ? 'Drop a disc in a column. Line up four in a row, column or diagonal.'
+                  : boardType === 'classic3'
+                  ? 'Three in a row. The classic.'
+                  : boardType === 'ultimate'
+                    ? 'Win small boards to win the big one.'
+                    : 'Four in a row wins. The board grows, so does the search.'}
             </p>
           </div>
 
@@ -284,7 +374,7 @@ export default function GamePage() {
                     >
                       <span className="block font-semibold">{option.label}</span>
                       <span className="block text-[0.62rem]" style={{ color: 'var(--textDim)' }}>
-                        {option.hint}
+                        {isOthello ? option.othelloHint : isConnect ? option.connectHint : option.hint}
                       </span>
                     </button>
                   );
@@ -296,10 +386,22 @@ export default function GamePage() {
                 </h3>
                 <Segmented
                   value={humanMark}
-                  options={[
-                    { value: 'X' as const, label: 'Play X (first)' },
-                    { value: 'O' as const, label: 'Play O' },
-                  ]}
+                  options={
+                    isOthello
+                      ? [
+                          { value: 'X' as const, label: 'Play Black (first)' },
+                          { value: 'O' as const, label: 'Play White' },
+                        ]
+                      : isConnect
+                        ? [
+                            { value: 'X' as const, label: 'Play Red (first)' },
+                            { value: 'O' as const, label: 'Play Yellow' },
+                          ]
+                        : [
+                            { value: 'X' as const, label: 'Play X (first)' },
+                            { value: 'O' as const, label: 'Play O' },
+                          ]
+                  }
                   onChange={(value) => setHumanMark(value)}
                   ariaLabel="Your mark"
                 />
@@ -336,12 +438,14 @@ export default function GamePage() {
 function PlayerPill({
   name,
   mark,
+  markLabel,
   active,
   align = 'left',
   label,
 }: {
   name: string;
   mark: 'X' | 'O';
+  markLabel?: string;
   active: boolean;
   align?: 'left' | 'right';
   label: string;
@@ -362,7 +466,7 @@ function PlayerPill({
       <span className="min-w-0">
         <span className="block max-w-[7.5rem] truncate text-xs font-semibold">{name}</span>
         <span className="block text-[0.62rem]" style={{ color: active ? 'var(--accent)' : 'var(--textDim)' }}>
-          {label} · {mark}
+          {label} · {markLabel ?? mark}
         </span>
       </span>
     </div>

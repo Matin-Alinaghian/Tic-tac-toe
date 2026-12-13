@@ -187,7 +187,7 @@ export interface ReplayMove {
 
 export interface ReplayData {
   id: number;
-  board_type: 'classic3' | 'classic4' | 'classic5' | 'ultimate';
+  board_type: 'classic3' | 'classic4' | 'classic5' | 'ultimate' | 'othello' | 'connect4';
   room_code: string | null;
   finished_at: string;
   starter: 'X' | 'O';
@@ -322,7 +322,7 @@ export const api = {
 
   reportResult: (
     body: {
-      board_type: 'classic3' | 'classic4' | 'classic5' | 'ultimate';
+      board_type: 'classic3' | 'classic4' | 'classic5' | 'ultimate' | 'othello' | 'connect4';
       mode: 'ai' | 'local';
       result: 'win' | 'loss' | 'draw';
       move_count: number;

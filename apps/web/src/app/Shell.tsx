@@ -8,10 +8,11 @@ import { api } from '../lib/api';
 import { audio } from '../lib/audio';
 import { ensureSocial, stopSocial, subscribeSocial } from '../lib/social';
 import { levelFromXp } from '../store/progress';
+import { useSettings } from '../store/settings';
 
 const DESKTOP_NAV = [
   { to: '/home', label: 'Home', icon: 'home' },
-  { to: '/play/ai', label: 'Play', icon: 'play' },
+  { to: '/games', label: 'Play', icon: 'play' },
   { to: '/online', label: 'Online', icon: 'wifi' },
   { to: '/tournament', label: 'Cups', icon: 'trophy' },
   { to: '/friends', label: 'Friends', icon: 'users' },
@@ -21,7 +22,7 @@ const DESKTOP_NAV = [
 
 const MOBILE_NAV = [
   { to: '/home', label: 'Home', icon: 'home' },
-  { to: '/play/ai', label: 'Play', icon: 'play' },
+  { to: '/games', label: 'Play', icon: 'play' },
   { to: '/online', label: 'Online', icon: 'wifi' },
   { to: '/friends', label: 'Friends', icon: 'users' },
   { to: '/profile', label: 'You', icon: 'user' },
@@ -35,6 +36,10 @@ export function Shell() {
   const push = useToasts((s) => s.push);
   const name = user?.display_name ?? 'Guest player';
   const level = levelFromXp(user?.xp ?? 0);
+  const soundEnabled = useSettings((s) => s.soundEnabled);
+  const musicEnabled = useSettings((s) => s.musicEnabled);
+  const setSetting = useSettings((s) => s.set);
+  const audioOn = soundEnabled || musicEnabled;
 
   useEffect(() => {
     if (token) ensureSocial(token);
@@ -164,6 +169,25 @@ export function Shell() {
                 )}
               </NavLink>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                const next = !audioOn;
+                setSetting('soundEnabled', next);
+                setSetting('musicEnabled', next);
+                if (next) {
+                  audio.unlock();
+                  audio.play('click');
+                }
+              }}
+              aria-label={audioOn ? 'Mute all sound' : 'Turn sound on'}
+              aria-pressed={!audioOn}
+              title={audioOn ? 'Mute all sound' : 'Turn sound on'}
+              className="rounded-full p-2 transition-colors hover:bg-white/10"
+              style={{ color: audioOn ? 'var(--textDim)' : 'var(--accent2)' }}
+            >
+              <Icon name={audioOn ? 'sound' : 'mute'} size={18} />
+            </button>
             <NavLink
               to="/settings"
               aria-label="Settings"

@@ -16,7 +16,7 @@ All frames are JSON objects with a `type` string.
 | `WATCH_ROOM` | `{code}` | Watches the room without a seat (spectator) |
 | `QUICK_MATCH` | `{board}` | Queues for the first rival on the same board |
 | `CANCEL_QUEUE` | — | Leaves the queue |
-| `MAKE_MOVE` | `{index}` or `{board, cell}` | Classic uses `index`, Ultimate uses `board` + `cell` |
+| `MAKE_MOVE` | `{index}` or `{board, cell}` | Classic and Othello use `index`, Connect Four sends the column as `index`, Ultimate uses `board` + `cell` |
 | `REMATCH` | — | Both seats must send it |
 | `LEAVE_ROOM` | — | Leaving mid-game forfeits |
 | `EMOTE` | `{emoji}` | One of 😂 😮 👏 😢 🎉 🔥 🤝 😎 |
@@ -26,7 +26,8 @@ All frames are JSON objects with a `type` string.
 | `TOURNAMENT_READY` | — | You are ready for your current cup match |
 | `PING` | — | Answered with `PONG` |
 
-`BoardType` = `classic3` | `classic4` | `classic5` | `ultimate`.
+`BoardType` = `classic3` | `classic4` | `classic5` | `ultimate` | `othello` |
+`connect4`.
 
 ## Server → client
 
@@ -73,7 +74,11 @@ All frames are JSON objects with a `type` string.
 ```
 
 Ultimate states use `kind: "ultimate"` with `boards` (9×9), `subs` (9),
-`active`, `last`, and `result.boards_line`. A forfeit adds
+`active`, `last`, and `result.boards_line`. Othello states use
+`kind: "othello"` with a flat 64-cell `board`, `size: 8`, `last: {index}` and
+`passed: true` when a side had no move and the turn passed back. Connect Four
+states use `kind: "connect4"` with a flat 42-cell `board` (7 columns × 6 rows,
+row 0 on top), `last: {index}` and `result.line` on a win. A forfeit adds
 `result.forfeit: true`.
 
 ## Error codes
@@ -81,8 +86,10 @@ Ultimate states use `kind: "ultimate"` with `boards` (9×9), `subs` (9),
 `rate_limited`, `bad_json`, `bad_payload`, `unknown_type`, `bad_board`,
 `room_not_found`, `room_full`, `already_in_room`, `no_room`, `no_seat`,
 `game_over`, `not_your_turn`, `out_of_range`, `cell_taken`, `wrong_board`,
-`bad_emoji`, `bad_size`, `cup_limit`, `cup_not_found`, `cup_full`, `cup_started`,
-`cup_locked`, `no_cup`, `already_in_cup`.
+`illegal_move` (Othello move that flips no discs), `column_full` (Connect
+Four), `bad_emoji`, `bad_size`,
+`cup_limit`, `cup_not_found`, `cup_full`, `cup_started`, `cup_locked`, `no_cup`,
+`already_in_cup`.
 
 The server refuses to broadcast state after a rejected move — only the sender
 gets `ERROR`.

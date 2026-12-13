@@ -5,22 +5,10 @@ import { Avatar, LevelBar, Stat } from '../ui/components';
 import { Icon } from '../ui/icons';
 import { useAuth } from '../store/auth';
 import { levelProgress, useProgress } from '../store/progress';
+import { useSettings } from '../store/settings';
+import { orderedGames } from '../game/catalog';
 
-const MODES = [
-  {
-    to: '/play/ai',
-    icon: 'bot',
-    title: 'Play the AI',
-    body: 'Four levels from relaxed to unbeatable. Works offline.',
-    badge: 'Offline',
-  },
-  {
-    to: '/play/local',
-    icon: 'users',
-    title: 'Same device',
-    body: 'Pass the phone. Two players, one board, no network.',
-    badge: 'Local',
-  },
+const EXTRAS = [
   {
     to: '/online',
     icon: 'wifi',
@@ -48,6 +36,20 @@ export default function Home() {
   const user = useAuth((s) => s.user);
   const progress = useProgress();
   const name = user?.display_name ?? progress.displayName;
+
+  const gameOrder = useSettings((s) => s.gameOrder);
+  const hiddenGames = useSettings((s) => s.hiddenGames);
+  const playableGames = orderedGames(gameOrder, hiddenGames);
+  const cards = [
+    ...playableGames.map((game) => ({
+      to: `/games/${game.id}`,
+      icon: game.icon,
+      title: game.title,
+      body: game.body,
+      badge: game.tag,
+    })),
+    ...EXTRAS,
+  ];
 
   const xp = user?.xp ?? progress.xp;
   const wins = user?.wins ?? progress.wins;
@@ -111,7 +113,7 @@ export default function Home() {
       </motion.section>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {MODES.map((mode, index) => (
+        {cards.map((mode, index) => (
           <motion.div
             key={mode.to}
             initial={{ opacity: 0, y: 12 }}

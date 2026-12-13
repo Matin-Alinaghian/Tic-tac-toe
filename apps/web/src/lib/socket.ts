@@ -1,6 +1,12 @@
 /** WebSocket client for the realtime arena, with reconnect and heartbeats. */
 
-export type BoardType = 'classic3' | 'classic4' | 'classic5' | 'ultimate';
+export type BoardType =
+  | 'classic3'
+  | 'classic4'
+  | 'classic5'
+  | 'ultimate'
+  | 'othello'
+  | 'connect4';
 export type Status = 'waiting' | 'playing' | 'finished';
 
 export interface RoomPlayer {
@@ -46,7 +52,43 @@ export interface UltimateStateWire {
   };
 }
 
-export type ServerState = ClassicState | UltimateStateWire;
+export interface OthelloStateWire {
+  kind: 'othello';
+  board_type: 'othello';
+  size: 8;
+  board: (('X' | 'O') | null)[];
+  turn: 'X' | 'O';
+  moves: number;
+  passed?: boolean;
+  last?: { index: number };
+  result: {
+    status: 'playing' | 'won' | 'draw';
+    winner: 'X' | 'O' | null;
+    line: number[] | null;
+    forfeit?: boolean;
+  };
+}
+
+export interface Connect4StateWire {
+  kind: 'connect4';
+  board_type: 'connect4';
+  board: (('X' | 'O') | null)[];
+  turn: 'X' | 'O';
+  moves: number;
+  last?: { index: number };
+  result: {
+    status: 'playing' | 'won' | 'draw';
+    winner: 'X' | 'O' | null;
+    line: number[] | null;
+    forfeit?: boolean;
+  };
+}
+
+export type ServerState =
+  | ClassicState
+  | UltimateStateWire
+  | OthelloStateWire
+  | Connect4StateWire;
 
 export interface RoomSnapshot {
   type: 'ROOM';

@@ -207,6 +207,95 @@ export function Glyph({ mark, set, color, size = '100%', custom, dim, className 
   );
 }
 
+/**
+ * Othello disc. Same theme colours and piece-set styles as the marks, but it
+ * keeps the round disc silhouette the game uses.
+ */
+export function Disc({
+  mark,
+  set,
+  color,
+  size = '100%',
+  custom,
+}: {
+  mark: Player;
+  set: PieceSetId;
+  color: string;
+  size?: number | string;
+  custom?: { X: string; O: string };
+}) {
+  const style: CSSProperties = {
+    width: size,
+    height: size,
+    overflow: 'visible',
+    filter:
+      set === 'neon'
+        ? `drop-shadow(0 0 8px ${color})`
+        : set === 'metallic'
+          ? 'drop-shadow(0 3px 4px rgba(0,0,0,0.45))'
+          : 'drop-shadow(0 2px 3px rgba(0,0,0,0.3))',
+  };
+  const gradientId = `disc-${mark}-${set}`;
+
+  return (
+    <svg viewBox="0 0 100 100" style={style} aria-hidden>
+      <defs>
+        <radialGradient id={gradientId} cx="34%" cy="28%" r="82%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity={set === 'metallic' ? 0.85 : 0.55} />
+          <stop offset="42%" stopColor={color} />
+          <stop offset="100%" stopColor={color} stopOpacity={0.9} />
+        </radialGradient>
+      </defs>
+
+      {set === 'pixel' ? (
+        <rect x="7" y="7" width="86" height="86" fill={color} />
+      ) : (
+        <>
+          <circle
+            cx="50"
+            cy="50"
+            r="44"
+            fill={`url(#${gradientId})`}
+            stroke={set === 'fantasy' ? '#ffffff66' : color}
+            strokeWidth={set === 'classic' ? 5 : set === 'cartoon' ? 7 : 3}
+          />
+          <circle
+            cx="50"
+            cy="50"
+            r={set === 'geometric' ? 33 : 28}
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth={set === 'geometric' ? 3 : 2}
+            opacity={0.16}
+          />
+          <ellipse
+            cx="38"
+            cy="31"
+            rx="15"
+            ry="9"
+            fill="#ffffff"
+            opacity={set === 'cartoon' ? 0.5 : 0.22}
+          />
+        </>
+      )}
+
+      {set === 'custom' && (
+        <text
+          x="50"
+          y="59"
+          textAnchor="middle"
+          fontSize="36"
+          fontWeight="700"
+          fill="#ffffff"
+          opacity="0.92"
+        >
+          {custom?.[mark] ?? (mark === 'X' ? '★' : '●')}
+        </text>
+      )}
+    </svg>
+  );
+}
+
 export function PiecePreview({
   set,
   mark,

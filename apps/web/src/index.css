@@ -241,3 +241,75 @@ html[data-motion='reduced'] * {
 .tta-float {
   animation: tta-float 6s ease-in-out infinite;
 }
+
+/* Ludo dice, pawns and roll animation */
+.ludo-die {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 2px solid;
+  border-radius: 18%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.ludo-die-roll {
+  animation: ludo-tumble 0.62s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes ludo-tumble {
+  0% { transform: rotate(0deg) scale(0.9); }
+  35% { transform: rotate(-165deg) scale(1.1); }
+  70% { transform: rotate(140deg) scale(0.95); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.ludo-pip {
+  display: block;
+  width: 76%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+}
+
+.ludo-pawn {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.ludo-pawn svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ludo-pawn-movable {
+  cursor: pointer;
+  animation: ludo-ready 1.2s ease-in-out infinite;
+}
+
+.ludo-pawn-movable:hover {
+  transform: translateY(-12%) scale(1.1);
+}
+
+.ludo-pawn-selected {
+  filter: drop-shadow(0 0 5px #ffffff) drop-shadow(0 0 2px #ffffff);
+  transform: translateY(-6%) scale(1.08);
+}
+
+@keyframes ludo-ready {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-8%) scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ludo-die-roll,
+  .ludo-pawn-movable {
+    animation: none;
+  }
+}

@@ -78,6 +78,102 @@ def test_online_match_then_rematch_and_emote(client, new_user):
     assert host_profile["rating"] != 1000 or guest_profile["rating"] != 1000
 
 
+def test_online_othello_room_flips_discs(client, new_user):
+    host_headers, _ = new_user("othhost")
+    guest_headers, _ = new_user("othguest")
+
+    with client.websocket_connect(f"/ws/arena?token={token_of(host_headers)}") as host:
+        expect(host, "WELCOME")
+        host.send_json({"type": "CREATE_ROOM", "board": "othello", "starter": "host"})
+        created = expect(host, "ROOM")
+        assert created["board_type"] == "othello"
+        code = created["code"]
+
+        with client.websocket_connect(f"/ws/arena?token={token_of(guest_headers)}") as guest:
+            expect(guest, "WELCOME")
+            guest.send_json({"type": "JOIN_ROOM", "code": code})
+            host_view = expect(host, "ROOM")
+            guest_view = expect(guest, "ROOM")
+            expect(host, "GAME_START")
+            expect(guest, "GAME_START")
+
+            assert host_view["state"]["kind"] == "othello"
+            assert host_view["state"]["turn"] == "X"
+            assert guest_view["you"]["mark"] == "O"
+
+            host.send_json({"type": "MAKE_MOVE", "index": 19})
+            host_view = expect(host, "ROOM")
+            guest_view = expect(guest, "ROOM")
+            assert host_view["state"]["board"][27] == "X"
+            assert host_view["state"]["turn"] == "O"
+            assert host_view["state"]["moves"] == 1
+            assert guest_view["state"]["board"][19] == "X"
+
+            guest.send_json({"type": "MAKE_MOVE", "index": 34})
+            host_view = expect(host, "ROOM")
+            expect(guest, "ROOM")
+            assert host_view["state"]["moves"] == 2
+            assert host_view["state"]["board"][35] == "O"
+            assert host_view["state"]["turn"] == "X"
+            assert host_view["status"] == "playing"
+
+            # A taken cell and a cell with no capture are both refused.
+            host.send_json({"type": "MAKE_MOVE", "index": 19})
+            assert expect(host, "ERROR")["code"] == "cell_taken"
+            host.send_json({"type": "MAKE_MOVE", "index": 0})
+            assert expect(host, "ERROR")["code"] == "illegal_move"
+
+            host.send_json({"type": "LEAVE_ROOM"})
+            final = expect(host, "ROOM")
+            expect(guest, "ROOM")
+            assert final["status"] == "finished"
+            expect(host, "ROOM_CLOSED")
+            expect(guest, "ROOM_CLOSED")
+
+
+def test_online_connect4_room_drops_discs(client, new_user):
+    host_headers, _ = new_user("c4host")
+    guest_headers, _ = new_user("c4guest")
+
+    with client.websocket_connect(f"/ws/arena?token={token_of(host_headers)}") as host:
+        expect(host, "WELCOME")
+        host.send_json({"type": "CREATE_ROOM", "board": "connect4", "starter": "host"})
+        created = expect(host, "ROOM")
+        assert created["board_type"] == "connect4"
+        code = created["code"]
+
+        with client.websocket_connect(f"/ws/arena?token={token_of(guest_headers)}") as guest:
+            expect(guest, "WELCOME")
+            guest.send_json({"type": "JOIN_ROOM", "code": code})
+            expect(host, "ROOM")
+            expect(guest, "ROOM")
+            expect(host, "GAME_START")
+            expect(guest, "GAME_START")
+
+            host.send_json({"type": "MAKE_MOVE", "index": 3})
+            host_view = expect(host, "ROOM")
+            guest_view = expect(guest, "ROOM")
+            assert host_view["state"]["kind"] == "connect4"
+            assert host_view["state"]["board"][5 * 7 + 3] == "X"
+            assert host_view["state"]["turn"] == "O"
+            assert guest_view["state"]["moves"] == 1
+
+            guest.send_json({"type": "MAKE_MOVE", "index": 3})
+            host_view = expect(host, "ROOM")
+            expect(guest, "ROOM")
+            assert host_view["state"]["board"][4 * 7 + 3] == "O"
+            assert host_view["state"]["moves"] == 2
+
+            host.send_json({"type": "MAKE_MOVE", "index": 9})
+            assert expect(host, "ERROR")["code"] == "out_of_range"
+
+            host.send_json({"type": "LEAVE_ROOM"})
+            expect(host, "ROOM")
+            expect(guest, "ROOM")
+            expect(host, "ROOM_CLOSED")
+            expect(guest, "ROOM_CLOSED")
+
+
 def test_illegal_ultimate_moves_are_rejected(client, new_user):
     host_headers, _ = new_user("strict")
     guest_headers, _ = new_user("strict2")

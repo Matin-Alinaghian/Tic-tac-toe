@@ -11,6 +11,7 @@ export type SfxName =
   | 'hover'
   | 'placeX'
   | 'placeO'
+  | 'flip'
   | 'turn'
   | 'win'
   | 'lose'
@@ -49,6 +50,10 @@ const RECIPES: Record<SfxName, Note[]> = {
   placeO: [
     { f: 380, t: 0, d: 0.1, type: 'triangle', gain: 0.22, to: 300 },
     { f: 760, t: 0.02, d: 0.07, type: 'sine', gain: 0.09 },
+  ],
+  flip: [
+    { f: 660, t: 0, d: 0.05, type: 'square', gain: 0.07 },
+    { f: 520, t: 0.045, d: 0.06, type: 'triangle', gain: 0.09 },
   ],
   turn: [{ f: 700, t: 0, d: 0.07, type: 'sine', gain: 0.09 }, { f: 980, t: 0.05, d: 0.08, type: 'sine', gain: 0.07 }],
   win: [
@@ -100,6 +105,7 @@ const MIN_GAP: Record<SfxName, number> = {
   hover: 90,
   placeX: 80,
   placeO: 80,
+  flip: 70,
   turn: 120,
   win: 800,
   lose: 800,

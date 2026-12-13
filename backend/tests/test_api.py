@@ -64,6 +64,27 @@ def test_history(client, new_user):
     assert items[0]["board_type"] == "classic4"
 
 
+def test_othello_result_is_accepted(client, new_user):
+    headers, _ = new_user("oth")
+    response = client.post(
+        "/api/games/result",
+        headers=headers,
+        json={
+            "board_type": "othello",
+            "mode": "ai",
+            "result": "win",
+            "move_count": 40,
+            "difficulty": "expert",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["xp_awarded"] > 0
+
+    history = client.get("/api/users/me/history", headers=headers)
+    assert history.status_code == 200
+    assert history.json()[0]["board_type"] == "othello"
+
+
 def test_leaderboard_excludes_guests(client, new_user):
     headers, user = new_user("rank")
     client.post(

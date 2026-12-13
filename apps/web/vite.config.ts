@@ -15,5 +15,7 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: false,
+    // No inline polyfill script: the CSP allows scripts from this origin only.
+    modulePreload: { polyfill: false },
   },
 });

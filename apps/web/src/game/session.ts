@@ -19,9 +19,23 @@ import {
   type SubResult,
   type UltimateState,
 } from './ultimate';
-import type { ClassicState, ServerState, UltimateStateWire } from '../lib/socket';
+import {
+  applyOthelloMove,
+  createOthelloBoard,
+  discCounts,
+  hasMoves,
+  othelloOutcome,
+} from './othello';
+import { applyDrop, createConnectBoard, dropRow } from './connect4';
+import type {
+  ClassicState,
+  Connect4StateWire,
+  OthelloStateWire,
+  ServerState,
+  UltimateStateWire,
+} from '../lib/socket';
 
-export type BoardType = 'classic3' | 'classic4' | 'classic5' | 'ultimate';
+export type BoardType = 'classic3' | 'classic4' | 'classic5' | 'ultimate' | 'othello' | 'connect4';
 
 export interface MatchMove {
   index?: number;
@@ -39,7 +53,7 @@ export interface SessionResult {
 
 export interface Session {
   boardType: BoardType;
-  kind: 'classic' | 'ultimate';
+  kind: 'classic' | 'ultimate' | 'othello' | 'connect4';
   board: Cell[];
   boards: Cell[][];
   subs: SubResult[];
@@ -48,6 +62,10 @@ export interface Session {
   moves: number;
   result: SessionResult;
   last: MatchMove | null;
+  /** Disc totals, only set for Othello. */
+  scores?: { X: number; O: number };
+  /** True when the turn passed back because the other side had no move. */
+  passed?: boolean;
 }
 
 type Cell = Player | null;
@@ -64,9 +82,44 @@ export const BOARD_LABELS: Record<BoardType, string> = {
   classic4: 'Arena 4×4',
   classic5: 'Arena 5×5',
   ultimate: 'Ultimate',
+  othello: 'Othello 8×8',
+  connect4: 'Connect Four',
 };
 
 export function createSession(boardType: BoardType, starter: Player = 'X'): Session {
+  if (boardType === 'connect4') {
+    return {
+      boardType,
+      kind: 'connect4',
+      board: createConnectBoard(),
+      boards: [],
+      subs: [],
+      active: null,
+      turn: starter,
+      moves: 0,
+      result: { status: 'playing', winner: null, line: null, boardsLine: null },
+      last: null,
+    };
+  }
+
+  if (boardType === 'othello') {
+    const board = createOthelloBoard();
+    return {
+      boardType,
+      kind: 'othello',
+      board,
+      boards: [],
+      subs: [],
+      active: null,
+      turn: starter,
+      moves: 0,
+      result: { status: 'playing', winner: null, line: null, boardsLine: null },
+      last: null,
+      scores: discCounts(board),
+      passed: false,
+    };
+  }
+
   if (boardType === 'ultimate') {
     const state = createUltimate(starter);
     return {
@@ -102,6 +155,72 @@ export type PlayOutcome = { ok: true; session: Session } | { ok: false; error: s
 
 export function playMove(session: Session, move: MatchMove): PlayOutcome {
   if (session.result.status !== 'playing') return { ok: false, error: 'game_over' };
+
+  if (session.kind === 'connect4') {
+    if (typeof move.index !== 'number') return { ok: false, error: 'bad_move' };
+    const dropped = applyDrop(session.board, move.index, session.turn);
+    if (!dropped) return { ok: false, error: 'column_full' };
+    return {
+      ok: true,
+      session: {
+        ...session,
+        board: dropped.board,
+        turn: session.turn === 'X' ? 'O' : 'X',
+        moves: session.moves + 1,
+        last: { index: dropped.index },
+        result: {
+          status: dropped.result.status,
+          winner: dropped.result.winner,
+          line: dropped.result.line,
+          boardsLine: null,
+        },
+      },
+    };
+  }
+
+  if (session.kind === 'othello') {
+    if (typeof move.index !== 'number') return { ok: false, error: 'bad_move' };
+    const applied = applyOthelloMove(session.board, move.index, session.turn);
+    if (!applied) return { ok: false, error: 'illegal_move' };
+
+    const nextPlayer = session.turn === 'X' ? 'O' : 'X';
+    const nextHasMove = hasMoves(applied.board, nextPlayer);
+    const selfHasMove = hasMoves(applied.board, session.turn);
+
+    let turn: Player = nextPlayer;
+    let passed = false;
+    let result: SessionResult = {
+      status: 'playing',
+      winner: null,
+      line: null,
+      boardsLine: null,
+    };
+
+    if (!nextHasMove) {
+      if (selfHasMove) {
+        // The rival must pass; the same player moves again.
+        turn = session.turn;
+        passed = true;
+      } else {
+        const final = othelloOutcome(applied.board);
+        result = { status: final.status, winner: final.winner, line: null, boardsLine: null };
+      }
+    }
+
+    return {
+      ok: true,
+      session: {
+        ...session,
+        board: applied.board,
+        turn,
+        moves: session.moves + 1,
+        last: { index: move.index },
+        result,
+        scores: discCounts(applied.board),
+        passed,
+      },
+    };
+  }
 
   if (session.kind === 'classic') {
     if (typeof move.index !== 'number') return { ok: false, error: 'bad_move' };
@@ -173,6 +292,52 @@ export function forfeit(session: Session, loser: Player): Session {
 }
 
 export function sessionFromServer(state: ServerState): Session {
+  if (state.kind === 'connect4') {
+    const connect = state as Connect4StateWire;
+    return {
+      boardType: 'connect4',
+      kind: 'connect4',
+      board: connect.board,
+      boards: [],
+      subs: [],
+      active: null,
+      turn: connect.turn,
+      moves: connect.moves,
+      result: {
+        status: connect.result.status,
+        winner: connect.result.winner,
+        line: connect.result.line,
+        boardsLine: null,
+        forfeit: connect.result.forfeit,
+      },
+      last: connect.last ?? null,
+    };
+  }
+
+  if (state.kind === 'othello') {
+    const othello = state as OthelloStateWire;
+    return {
+      boardType: 'othello',
+      kind: 'othello',
+      board: othello.board,
+      boards: [],
+      subs: [],
+      active: null,
+      turn: othello.turn,
+      moves: othello.moves,
+      result: {
+        status: othello.result.status,
+        winner: othello.result.winner,
+        line: null,
+        boardsLine: null,
+        forfeit: othello.result.forfeit,
+      },
+      last: othello.last ?? null,
+      scores: discCounts(othello.board),
+      passed: othello.passed ?? false,
+    };
+  }
+
   if (state.kind === 'classic') {
     const classic = state as ClassicState;
     return {
@@ -217,6 +382,15 @@ export function sessionFromServer(state: ServerState): Session {
 
 export function isBoardPositionLegal(session: Session, move: MatchMove): boolean {
   if (session.result.status !== 'playing') return false;
+  if (session.kind === 'connect4') {
+    if (typeof move.index !== 'number') return false;
+    return dropRow(session.board, move.index) >= 0;
+  }
+  if (session.kind === 'othello') {
+    if (typeof move.index !== 'number') return false;
+    if (move.index < 0 || move.index >= session.board.length) return false;
+    return session.board[move.index] === null;
+  }
   if (session.kind === 'classic') {
     if (typeof move.index !== 'number') return false;
     if (move.index < 0 || move.index >= session.board.length) return false;

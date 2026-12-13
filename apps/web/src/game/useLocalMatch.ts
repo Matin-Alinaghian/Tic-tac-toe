@@ -3,6 +3,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chooseMove, chooseUltimateMove, type Difficulty } from './ai';
+import { chooseOthelloMove, flipsFor } from './othello';
+import { chooseConnect4Move, dropRow } from './connect4';
 import {
   createSession,
   forfeit,
@@ -30,6 +32,9 @@ export interface LocalMatch {
   thinking: boolean;
   timeLeft: number | null;
   play: (move: MatchMove) => void;
+  /** Take back the last move (and the AI reply in AI mode). */
+  undo: () => void;
+  canUndo: boolean;
   reset: (starter?: Player) => void;
   canPlay: (move: MatchMove) => boolean;
 }
@@ -43,12 +48,14 @@ export function useLocalMatch(
   const [thinking, setThinking] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(timed ? secondsPerMove : null);
   const reported = useRef(false);
+  const history = useRef<Session[]>([]);
   const finishRef = useRef(onFinish);
   finishRef.current = onFinish;
 
   const reset = useCallback(
     (starter: Player = 'X') => {
       reported.current = false;
+      history.current = [];
       setThinking(false);
       setTimeLeft(timed ? secondsPerMove : null);
       setSession(createSession(boardType, starter));
@@ -59,6 +66,7 @@ export function useLocalMatch(
   // New board, seat or mode starts a clean match.
   useEffect(() => {
     reported.current = false;
+    history.current = [];
     setThinking(false);
     setTimeLeft(timed ? secondsPerMove : null);
     setSession(createSession(boardType, 'X'));
@@ -75,7 +83,13 @@ export function useLocalMatch(
           rejected = true;
           return current;
         }
+        // Keep the pre-move state so Undo can step back. Strict mode may run
+        // the updater twice with the same value; identity keeps it to one entry.
+        if (history.current[history.current.length - 1] !== current) {
+          history.current.push(current);
+        }
         audio.play(current.turn === 'X' ? 'placeX' : 'placeO');
+        if (current.kind === 'othello') audio.play('flip');
         return played.session;
       });
       if (rejected) audio.play('error');
@@ -92,10 +106,38 @@ export function useLocalMatch(
     [applyMove, humanMark, mode, session.turn, timed, secondsPerMove],
   );
 
+  const undo = useCallback(() => {
+    if (session.result.status !== 'playing') return;
+    if (mode === 'ai' && session.turn !== humanMark) return;
+
+    const stack = history.current;
+    let target: Session | null = null;
+    while (stack.length > 0) {
+      const previous = stack.pop() as Session;
+      target = previous;
+      if (mode === 'local') break;
+      if (previous.result.status === 'playing' && previous.turn === humanMark) break;
+    }
+    if (!target) return;
+
+    reported.current = false;
+    setThinking(false);
+    if (timed) setTimeLeft(secondsPerMove);
+    setSession(target);
+  }, [humanMark, mode, secondsPerMove, session.result.status, session.turn, timed]);
+
   const canPlay = useCallback(
     (move: MatchMove) => {
       if (session.result.status !== 'playing') return false;
       if (mode === 'ai' && session.turn !== humanMark) return false;
+      if (session.kind === 'connect4') {
+        if (typeof move.index !== 'number') return false;
+        return dropRow(session.board, move.index) >= 0;
+      }
+      if (session.kind === 'othello') {
+        if (typeof move.index !== 'number') return false;
+        return flipsFor(session.board, move.index, session.turn).length > 0;
+      }
       if (session.kind === 'classic') {
         return typeof move.index === 'number' && session.board[move.index] === null;
       }
@@ -126,7 +168,13 @@ export function useLocalMatch(
     const timer = window.setTimeout(() => {
       if (cancelled) return;
       setThinking(false);
-      if (session.kind === 'classic') {
+      if (session.kind === 'connect4') {
+        const column = chooseConnect4Move(session.board, session.turn, difficulty);
+        if (column !== null) applyMove({ index: column });
+      } else if (session.kind === 'othello') {
+        const move = chooseOthelloMove(session.board, session.turn, difficulty);
+        if (move !== null) applyMove({ index: move });
+      } else if (session.kind === 'classic') {
         const move = chooseMove(session.board, session.turn, rulesFor(boardType), { difficulty });
         if (move !== null) applyMove({ index: move });
       } else {
@@ -180,8 +228,10 @@ export function useLocalMatch(
     finishRef.current?.(session);
   }, [session, humanMark, mode]);
 
+  const canUndo = session.result.status === 'playing' && session.moves > 0 && !thinking;
+
   return useMemo(
-    () => ({ session, thinking, timeLeft, play, reset, canPlay }),
-    [session, thinking, timeLeft, play, reset, canPlay],
+    () => ({ session, thinking, timeLeft, play, undo, canUndo, reset, canPlay }),
+    [session, thinking, timeLeft, play, undo, canUndo, reset, canPlay],
   );
 }

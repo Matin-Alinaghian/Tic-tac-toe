@@ -19,6 +19,8 @@ const BOARDS: Array<{ value: BoardType; label: string }> = [
   { value: 'classic4', label: '4×4' },
   { value: 'classic5', label: '5×5' },
   { value: 'ultimate', label: 'Ultimate' },
+  { value: 'othello', label: 'Othello' },
+  { value: 'connect4', label: 'Connect 4' },
 ];
 
 const SIZES = [

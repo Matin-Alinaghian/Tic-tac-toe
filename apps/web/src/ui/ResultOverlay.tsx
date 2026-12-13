@@ -76,6 +76,10 @@ export interface ResultOverlayProps {
   mode: 'ai' | 'local' | 'online';
   /** Override the computed outcome label (e.g. rival left). */
   outcomeOverride?: 'win' | 'loss' | 'draw' | null;
+  /** Final Othello disc totals. */
+  scores?: { X: number; O: number } | null;
+  /** Board-aware winner name, such as Black or White. */
+  winnerLabel?: string;
   xp?: number;
   particles: string[];
   reduced: boolean;
@@ -91,6 +95,8 @@ export function ResultOverlay({
   myMark,
   mode,
   outcomeOverride,
+  scores,
+  winnerLabel,
   xp = 0,
   particles,
   reduced,
@@ -111,7 +117,7 @@ export function ResultOverlay({
 
   const title =
     mode === 'local' && result?.status === 'won'
-      ? `${result.winner} wins`
+      ? `${winnerLabel ?? result.winner} wins`
       : outcome === 'win'
         ? 'Victory'
         : outcome === 'loss'
@@ -173,6 +179,12 @@ export function ResultOverlay({
             <p className="mx-auto mt-1 max-w-[18rem] text-sm" style={{ color: 'var(--textDim)' }}>
               {subtitle}
             </p>
+
+            {scores && (
+              <p className="mt-2 text-xs font-semibold tabular-nums" style={{ color: 'var(--textDim)' }}>
+                Black {scores.X} · White {scores.O}
+              </p>
+            )}
 
             {xp > 0 && (
               <motion.div

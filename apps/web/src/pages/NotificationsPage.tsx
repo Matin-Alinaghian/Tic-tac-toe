@@ -12,6 +12,8 @@ const BOARD_LABEL: Record<string, string> = {
   classic4: '4×4',
   classic5: '5×5',
   ultimate: 'Ultimate',
+  othello: 'Othello',
+  connect4: 'Connect Four',
 };
 
 function ago(iso: string): string {

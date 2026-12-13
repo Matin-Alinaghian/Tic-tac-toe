@@ -151,6 +151,9 @@ export default function ReplayPage() {
               </p>
               <p className="text-[0.62rem]" style={{ color: 'var(--textDim)' }}>
                 Move {step} of {data.moves.length}
+                {data.board_type === 'othello' && session.scores
+                  ? ` · Black ${session.scores.X} · White ${session.scores.O}`
+                  : ''}
               </p>
             </div>
             <Seat name={nameFor('O')} mark="O" highlight={session.turn === 'O' && step < last} align="right" />

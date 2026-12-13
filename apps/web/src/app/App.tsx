@@ -1,37 +1,53 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Shell } from './Shell';
 import { AudioSync, ThemeSync } from './sync';
-import { Toaster } from '../ui/components';
+import { Spinner, Toaster } from '../ui/components';
 import { useAuth } from '../store/auth';
 import { useReducedMotion } from '../store/settings';
 import Landing from '../pages/Landing';
-import SignIn from '../pages/SignIn';
-import SignUp from '../pages/SignUp';
-import Home from '../pages/Home';
-import GamePage from '../pages/GamePage';
-import OnlinePage from '../pages/OnlinePage';
-import TournamentPage from '../pages/TournamentPage';
-import SettingsPage from '../pages/SettingsPage';
-import ProfilePage from '../pages/ProfilePage';
-import LeaderboardPage from '../pages/LeaderboardPage';
-import AchievementsPage from '../pages/AchievementsPage';
-import FriendsPage from '../pages/FriendsPage';
-import MessagesPage from '../pages/MessagesPage';
-import DailyPage from '../pages/DailyPage';
-import NotificationsPage from '../pages/NotificationsPage';
-import StorePage from '../pages/StorePage';
-import ReplayPage from '../pages/ReplayPage';
-import AdminReportsPage from '../pages/AdminReportsPage';
-import NotFound from '../pages/NotFound';
+
+// Each page loads on demand, so the first visit only pays for the shell, the
+// engine and the page it opens. `Landing` stays eager because it is the entry
+// point for signed-out visitors.
+const SignIn = lazy(() => import('../pages/SignIn'));
+const SignUp = lazy(() => import('../pages/SignUp'));
+const Home = lazy(() => import('../pages/Home'));
+const GamesPage = lazy(() => import('../pages/GamesPage'));
+const ManageGamesPage = lazy(() => import('../pages/ManageGamesPage'));
+const GameDetailPage = lazy(() => import('../pages/GameDetailPage'));
+const LudoPage = lazy(() => import('../pages/LudoPage'));
+const GamePage = lazy(() => import('../pages/GamePage'));
+const OnlinePage = lazy(() => import('../pages/OnlinePage'));
+const TournamentPage = lazy(() => import('../pages/TournamentPage'));
+const SettingsPage = lazy(() => import('../pages/SettingsPage'));
+const ProfilePage = lazy(() => import('../pages/ProfilePage'));
+const LeaderboardPage = lazy(() => import('../pages/LeaderboardPage'));
+const AchievementsPage = lazy(() => import('../pages/AchievementsPage'));
+const FriendsPage = lazy(() => import('../pages/FriendsPage'));
+const MessagesPage = lazy(() => import('../pages/MessagesPage'));
+const DailyPage = lazy(() => import('../pages/DailyPage'));
+const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
+const StorePage = lazy(() => import('../pages/StorePage'));
+const ReplayPage = lazy(() => import('../pages/ReplayPage'));
+const AdminReportsPage = lazy(() => import('../pages/AdminReportsPage'));
+const NotFound = lazy(() => import('../pages/NotFound'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
   },
 });
+
+function PageFallback() {
+  return (
+    <div className="grid min-h-[40vh] place-items-center">
+      <Spinner label="Loading" />
+    </div>
+  );
+}
 
 function MotionFrame({ children }: { children: React.ReactNode }) {
   const location = useLocation();
@@ -45,7 +61,7 @@ function MotionFrame({ children }: { children: React.ReactNode }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: 'easeOut' }}
     >
-      {children}
+      <Suspense fallback={<PageFallback />}>{children}</Suspense>
     </motion.div>
   );
 }
@@ -69,138 +85,30 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route element={<Shell />}>
-            <Route
-              path="/home"
-              element={
-                <MotionFrame>
-                  <Home />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/play/:mode"
-              element={
-                <MotionFrame>
-                  <GamePage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/online"
-              element={
-                <MotionFrame>
-                  <OnlinePage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/tournament"
-              element={
-                <MotionFrame>
-                  <TournamentPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/settings"
-              element={
-                <MotionFrame>
-                  <SettingsPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/profile"
-              element={
-                <MotionFrame>
-                  <ProfilePage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/friends"
-              element={
-                <MotionFrame>
-                  <FriendsPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/messages"
-              element={
-                <MotionFrame>
-                  <MessagesPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/messages/:username"
-              element={
-                <MotionFrame>
-                  <MessagesPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/daily"
-              element={
-                <MotionFrame>
-                  <DailyPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/notifications"
-              element={
-                <MotionFrame>
-                  <NotificationsPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/replay/:id"
-              element={
-                <MotionFrame>
-                  <ReplayPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/admin/reports"
-              element={
-                <MotionFrame>
-                  <AdminReportsPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/store"
-              element={
-                <MotionFrame>
-                  <StorePage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/leaderboard"
-              element={
-                <MotionFrame>
-                  <LeaderboardPage />
-                </MotionFrame>
-              }
-            />
-            <Route
-              path="/achievements"
-              element={
-                <MotionFrame>
-                  <AchievementsPage />
-                </MotionFrame>
-              }
-            />
+            <Route path="/home" element={<MotionFrame><Home /></MotionFrame>} />
+            <Route path="/games" element={<MotionFrame><GamesPage /></MotionFrame>} />
+            <Route path="/games/manage" element={<MotionFrame><ManageGamesPage /></MotionFrame>} />
+            <Route path="/games/:id" element={<MotionFrame><GameDetailPage /></MotionFrame>} />
+            <Route path="/ludo" element={<MotionFrame><LudoPage /></MotionFrame>} />
+            <Route path="/play/:mode" element={<MotionFrame><GamePage /></MotionFrame>} />
+            <Route path="/online" element={<MotionFrame><OnlinePage /></MotionFrame>} />
+            <Route path="/tournament" element={<MotionFrame><TournamentPage /></MotionFrame>} />
+            <Route path="/settings" element={<MotionFrame><SettingsPage /></MotionFrame>} />
+            <Route path="/profile" element={<MotionFrame><ProfilePage /></MotionFrame>} />
+            <Route path="/friends" element={<MotionFrame><FriendsPage /></MotionFrame>} />
+            <Route path="/messages" element={<MotionFrame><MessagesPage /></MotionFrame>} />
+            <Route path="/messages/:username" element={<MotionFrame><MessagesPage /></MotionFrame>} />
+            <Route path="/daily" element={<MotionFrame><DailyPage /></MotionFrame>} />
+            <Route path="/notifications" element={<MotionFrame><NotificationsPage /></MotionFrame>} />
+            <Route path="/replay/:id" element={<MotionFrame><ReplayPage /></MotionFrame>} />
+            <Route path="/admin/reports" element={<MotionFrame><AdminReportsPage /></MotionFrame>} />
+            <Route path="/store" element={<MotionFrame><StorePage /></MotionFrame>} />
+            <Route path="/leaderboard" element={<MotionFrame><LeaderboardPage /></MotionFrame>} />
+            <Route path="/achievements" element={<MotionFrame><AchievementsPage /></MotionFrame>} />
           </Route>
-          <Route path="/signin" element={<SignIn />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="*" element={<NotFound />} />
+          <Route path="/signin" element={<Suspense fallback={<PageFallback />}><SignIn /></Suspense>} />
+          <Route path="/signup" element={<Suspense fallback={<PageFallback />}><SignUp /></Suspense>} />
+          <Route path="*" element={<Suspense fallback={<PageFallback />}><NotFound /></Suspense>} />
         </Routes>
         <Toaster />
       </BrowserRouter>

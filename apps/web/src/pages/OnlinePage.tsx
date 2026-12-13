@@ -10,7 +10,7 @@ import { Icon } from '../ui/icons';
 import { ArenaSocket, type BoardType, type RoomSnapshot, type ServerMessage, type SocketState } from '../lib/socket';
 import { api } from '../lib/api';
 import { ReportDialog } from '../ui/ReportDialog';
-import { sessionFromServer } from '../game/session';
+import { BOARD_LABELS, sessionFromServer } from '../game/session';
 import { audio } from '../lib/audio';
 import { useAuth } from '../store/auth';
 import { useReducedMotion, useSettings } from '../store/settings';
@@ -22,6 +22,8 @@ const BOARDS: Array<{ value: BoardType; label: string }> = [
   { value: 'classic4', label: '4×4' },
   { value: 'classic5', label: '5×5' },
   { value: 'ultimate', label: 'Ultimate' },
+  { value: 'othello', label: 'Othello' },
+  { value: 'connect4', label: 'Connect 4' },
 ];
 
 const EMOTES = ['😂', '😮', '👏', '😢', '🎉', '🔥', '🤝', '😎'];
@@ -40,7 +42,12 @@ export default function OnlinePage() {
   const navigate = useNavigate();
 
   const [conn, setConn] = useState<SocketState>('idle');
-  const [board, setBoard] = useState<BoardType>('classic3');
+  const [board, setBoard] = useState<BoardType>(() => {
+    const requested = params.get('board');
+    return BOARDS.some((option) => option.value === requested)
+      ? (requested as BoardType)
+      : 'classic3';
+  });
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [queueing, setQueueing] = useState(false);
   const [joinCode, setJoinCode] = useState((params.get('room') ?? '').toUpperCase());
@@ -134,6 +141,28 @@ export default function OnlinePage() {
     return () => window.clearTimeout(timer);
   }, [emote]);
 
+  // Othello: sound when discs change hands. Offline play does this in the match
+  // hook; online snapshots are the only signal the client gets.
+  const lastDiscs = useRef<{ X: number; O: number } | null>(null);
+  useEffect(() => {
+    const state = room?.state;
+    if (!state || state.kind !== 'othello') {
+      lastDiscs.current = null;
+      return;
+    }
+    const counts = {
+      X: state.board.filter((cell) => cell === 'X').length,
+      O: state.board.filter((cell) => cell === 'O').length,
+    };
+    if (
+      lastDiscs.current &&
+      (lastDiscs.current.X !== counts.X || lastDiscs.current.O !== counts.O)
+    ) {
+      audio.play('flip');
+    }
+    lastDiscs.current = counts;
+  }, [room?.state]);
+
   const friendsQuery = useQuery({
     queryKey: ['friends', 'list'],
     queryFn: () => api.friends(token as string),
@@ -218,6 +247,17 @@ export default function OnlinePage() {
     !isSpectator && session && session.result.status === 'playing' && session.turn === myMark,
   );
   const themeMeta = THEME_MAP[theme];
+  const onlineBoard = session?.boardType ?? room?.board_type;
+  const markLabel = (mark: 'X' | 'O') =>
+    onlineBoard === 'othello'
+      ? mark === 'X'
+        ? 'Black'
+        : 'White'
+      : onlineBoard === 'connect4'
+        ? mark === 'X'
+          ? 'Red'
+          : 'Yellow'
+        : mark;
 
   const sendMove = (move: { index?: number; board?: number; cell?: number }) => {
     if (!socketRef.current || !session || !myTurn) return;
@@ -394,20 +434,24 @@ export default function OnlinePage() {
                       : 'Waiting for a rival'
                     : isSpectator
                       ? session.result.status === 'playing'
-                        ? `${session.turn} to move`
+                        ? `${markLabel(session.turn)} to move`
                         : session.result.status === 'draw'
                           ? 'Draw'
-                          : `${session.result.winner} wins`
+                          : `${markLabel(session.result.winner ?? 'X')} wins`
                       : session.result.status === 'playing'
                         ? myTurn
                           ? 'Your move'
                           : 'Rival thinking'
                         : session.result.status === 'draw'
                           ? 'Draw'
-                          : `${session.result.winner} wins`}
+                          : `${markLabel(session.result.winner ?? 'X')} wins`}
                 </p>
                 <p className="text-[0.62rem]" style={{ color: 'var(--textDim)' }}>
                   Move {session?.moves ?? 0}
+                  {onlineBoard === 'othello' && session?.scores
+                    ? ` · Black ${session.scores.X} · White ${session.scores.O}`
+                    : ''}
+                  {session?.passed ? ' · pass' : ''}
                 </p>
               </div>
               <Seat
@@ -516,6 +560,7 @@ export default function OnlinePage() {
                 result={session.result}
                 myMark={myMark}
                 mode="online"
+                scores={onlineBoard === 'othello' ? session.scores : undefined}
                 particles={themeMeta.particles}
                 reduced={reduced}
                 pending={Boolean(me?.rematch) && !rival?.rematch}
@@ -583,10 +628,7 @@ export default function OnlinePage() {
                 </button>
               </div>
               <p className="mt-1 text-[0.7rem]" style={{ color: 'var(--textDim)' }}>
-                {(session?.boardType ?? room.board_type) === 'ultimate'
-                  ? 'Ultimate'
-                  : (session?.boardType ?? room.board_type).replace('classic', '')}{' '}
-                · {room.status}
+                {BOARD_LABELS[session?.boardType ?? room.board_type]} · {room.status}
               </p>
               {room.tournament && (
                 <Link

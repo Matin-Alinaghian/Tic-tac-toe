@@ -150,7 +150,9 @@ class SettingsIn(BaseModel):
 class GameResultIn(BaseModel):
     """Offline / AI result reported by the client. Validated and capped server side."""
 
-    board_type: Literal["classic3", "classic4", "classic5", "ultimate"]
+    board_type: Literal[
+        "classic3", "classic4", "classic5", "ultimate", "othello", "connect4"
+    ]
     mode: Literal["ai", "local"]
     result: Literal["win", "loss", "draw"]
     move_count: int = Field(ge=1, le=81)
