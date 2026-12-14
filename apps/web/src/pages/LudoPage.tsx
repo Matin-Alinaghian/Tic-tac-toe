@@ -205,35 +205,20 @@ function LudoBoardSvg({ active }: { active: LudoColor[] }) {
         );
       })}
 
-      {/* shared track */}
-      {LUDO_TRACK.map(([row, col], index) => {
-        const owner = colours.find((color) => LUDO_COLOURS[color].start === index);
-        const info = owner ? LUDO_COLOURS[owner] : null;
-        return (
-          <g key={`track-${index}`}>
-            <rect
-              x={col + 0.06}
-              y={row + 0.06}
-              width={0.88}
-              height={0.88}
-              rx={0.1}
-              fill={info ? info.hex : '#fffdf6'}
-              stroke={info ? info.dark : '#b7a482'}
-              strokeWidth="0.04"
-            />
-            {info && (
-              <polygon
-                points={starPoints(col + 0.5, row + 0.5, 0.26)}
-                fill="#ffffff"
-                fillOpacity="0.92"
-                stroke="#ffffff"
-                strokeOpacity="0.6"
-                strokeWidth="0.02"
-              />
-            )}
-          </g>
-        );
-      })}
+      {/* shared track; start squares are painted on top at the end */}
+      {LUDO_TRACK.map(([row, col], index) => (
+        <rect
+          key={`track-${index}`}
+          x={col + 0.06}
+          y={row + 0.06}
+          width={0.88}
+          height={0.88}
+          rx={0.1}
+          fill="#fffdf6"
+          stroke="#b7a482"
+          strokeWidth="0.04"
+        />
+      ))}
 
       {/* lane entry arrows, pointing toward the centre */}
       {colours.map((color) => {
@@ -267,6 +252,43 @@ function LudoBoardSvg({ active }: { active: LudoColor[] }) {
             strokeWidth="0.04"
           />
         ));
+      })}
+
+      {/* start squares, last so no base or lane covers their colour */}
+      {colours.map((color) => {
+        const info = LUDO_COLOURS[color];
+        const [row, col] = LUDO_TRACK[info.start];
+        const on = active.includes(color);
+        return (
+          <g key={`start-${color}`} opacity={on ? 1 : 0.5}>
+            <rect
+              x={col + 0.04}
+              y={row + 0.04}
+              width={0.92}
+              height={0.92}
+              rx={0.11}
+              fill={info.hex}
+              stroke={info.dark}
+              strokeWidth="0.055"
+            />
+            <rect
+              x={col + 0.11}
+              y={row + 0.11}
+              width={0.78}
+              height={0.78}
+              rx={0.07}
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity="0.45"
+              strokeWidth="0.03"
+            />
+            <polygon
+              points={starPoints(col + 0.5, row + 0.5, 0.22)}
+              fill="#ffffff"
+              fillOpacity="0.95"
+            />
+          </g>
+        );
       })}
 
       {/* centre home */}
@@ -661,6 +683,7 @@ export default function LudoPage() {
               <li>• Three sixes in a row pass the turn.</li>
               <li>• You need the exact roll to enter home.</li>
               <li>• Coloured start squares are safe; other squares are not.</li>
+              <li>• A start square holds one piece; while it is taken, a six cannot bring another out.</li>
               <li>• Two players sit opposite each other.</li>
             </ul>
             <p className="mt-3 rounded-lg p-2 text-[0.75rem]" style={{ background: 'var(--panel2)', color: 'var(--textDim)' }}>

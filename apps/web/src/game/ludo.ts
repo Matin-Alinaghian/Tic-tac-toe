@@ -146,12 +146,23 @@ export function pieceTrackIndex(color: LudoColor, progress: number): number | nu
   return (LUDO_COLOURS[color].start + progress) % LUDO_TRACK.length;
 }
 
+/** True when a piece of any colour stands on this colour's start square. */
+export function startOccupied(state: LudoState, color: LudoColor): boolean {
+  const start = LUDO_COLOURS[color].start;
+  return state.players.some((player) =>
+    player.pieces.some((progress) => pieceTrackIndex(player.color, progress) === start),
+  );
+}
+
 export function canMovePiece(state: LudoState, playerIndex: number, piece: number): boolean {
-  const progress = state.players[playerIndex].pieces[piece];
+  const player = state.players[playerIndex];
+  const progress = player.pieces[piece];
   const dice = state.dice;
   if (dice === null) return false;
   if (progress === HOME_PROGRESS) return false;
-  if (progress === -1) return dice === 6;
+  // A start square holds one piece. While it is taken, a six cannot bring
+  // another piece out of the base.
+  if (progress === -1) return dice === 6 && !startOccupied(state, player.color);
   return progress + dice <= HOME_PROGRESS;
 }
 

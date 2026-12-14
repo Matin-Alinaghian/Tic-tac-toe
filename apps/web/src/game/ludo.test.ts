@@ -66,6 +66,27 @@ describe('ludo moves', () => {
     expect(next.sixStreak).toBe(0);
   });
 
+  it('keeps one piece on a start square', () => {
+    // A green piece (track 39) stands on red's start square (track 0).
+    const blocked = stateWith(
+      [[-1, -1, -1, -1], [39, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]],
+      4,
+    );
+    blocked.dice = 6;
+    expect(legalPieces(blocked)).toEqual([]);
+
+    // Our own piece on the start square blocks it too; that piece can still
+    // move forward with the six.
+    const own = stateWith([[0, -1, -1, -1], [-1, -1, -1, -1]], 2);
+    own.dice = 6;
+    expect(legalPieces(own)).toEqual([0]);
+
+    // A free start square lets a six bring a piece out.
+    const free = stateWith([[-1, -1, -1, -1], [-1, -1, -1, -1]], 2);
+    free.dice = 6;
+    expect(legalPieces(free)).toEqual([0, 1, 2, 3]);
+  });
+
   it('needs the exact roll to reach home', () => {
     const state = { ...stateWith([[57, -1, -1, -1], [-1, -1, -1, -1]]), dice: 2 };
     expect(legalPieces(state)).toEqual([]);
