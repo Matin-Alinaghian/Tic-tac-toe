@@ -4,6 +4,7 @@ import {
   createLudo,
   HOME_PROGRESS,
   legalPieces,
+  LUDO_COLOURS,
   LUDO_TRACK,
   movePiece,
   pieceCell,
@@ -76,7 +77,7 @@ describe('ludo moves', () => {
   it('captures a rival on a normal track square', () => {
     const trackIndex = 5;
     const redProgress = (trackIndex - 0 + 52) % 52;
-    const greenProgress = (trackIndex - 12 + 52) % 52;
+    const greenProgress = (trackIndex - LUDO_COLOURS.green.start + 52) % 52;
     const state = stateWith(
       [
         [redProgress, -1, -1, -1],
@@ -97,7 +98,7 @@ describe('ludo moves', () => {
   });
 
   it('does not capture on a start square', () => {
-    const start = 12; // green start
+    const start = LUDO_COLOURS.green.start;
     const redProgress = start;
     const state = stateWith(
       [
@@ -178,7 +179,7 @@ describe('ludo AI', () => {
   it('prefers a capture over a plain move', () => {
     const target = 20;
     const red = target;
-    const green = (target - 12 + 52) % 52;
+    const green = (target - LUDO_COLOURS.green.start + 52) % 52;
     const state = stateWith(
       [
         [red - 1, 4, -1, -1],
