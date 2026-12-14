@@ -13,6 +13,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from app.api import achievements as achievements_api
@@ -58,6 +59,10 @@ app = FastAPI(
     description="Accounts, matches, leaderboards and the realtime arena.",
     lifespan=lifespan,
 )
+
+# Text answers (the bundle, JSON, HTML) travel gzipped when the client asks for
+# it, so small hosting plans send far fewer bytes.
+app.add_middleware(GZipMiddleware, minimum_size=800)
 
 app.add_middleware(
     CORSMiddleware,
@@ -215,6 +220,12 @@ _web_raw = os.environ.get("WEB_DIST", "").strip()
 _WEB_DIR = Path(_web_raw).resolve() if _web_raw else None
 
 
+# Files in assets/ carry a content hash in their name, so a browser can keep
+# them for a year. index.html must stay fresh, or a new build never shows up.
+_IMMUTABLE = "public, max-age=31536000, immutable"
+_REVALIDATE = "no-cache"
+
+
 @app.get("/{full_path:path}", include_in_schema=False)
 async def web_app(full_path: str) -> FileResponse:
     if _WEB_DIR is None or not _WEB_DIR.is_dir():
@@ -223,5 +234,8 @@ async def web_app(full_path: str) -> FileResponse:
         raise HTTPException(status_code=404, detail="Not found")
     file = (_WEB_DIR / full_path).resolve()
     if full_path and file.is_file() and _WEB_DIR in file.parents:
-        return FileResponse(file)
-    return FileResponse(_WEB_DIR / "index.html")
+        hashed = full_path.startswith("assets/")
+        return FileResponse(file, headers={"Cache-Control": _IMMUTABLE if hashed else _REVALIDATE})
+    if full_path.startswith("assets/"):
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(_WEB_DIR / "index.html", headers={"Cache-Control": _REVALIDATE})
