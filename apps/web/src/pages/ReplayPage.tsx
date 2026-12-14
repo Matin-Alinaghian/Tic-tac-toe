@@ -10,6 +10,7 @@ import { api, type ReplayData } from '../lib/api';
 import { useAuth } from '../store/auth';
 import { useReducedMotion, useSettings } from '../store/settings';
 import type { Player } from '../game/engine';
+import { useGameLook } from '../ui/gameLook';
 
 /** Apply the stored moves to fresh sessions, so every step can be shown. */
 function buildFrames(data: ReplayData): Session[] {
@@ -32,8 +33,6 @@ export default function ReplayPage() {
   const { id } = useParams<{ id: string }>();
   const token = useAuth((s) => s.token);
   const reduced = useReducedMotion();
-  const myPieces = useSettings((s) => s.pieceSet);
-  const rivalPieces = useSettings((s) => s.opponentPieceSet);
   const customMarks = useSettings((s) => s.customMarks);
 
   const [step, setStep] = useState(0);
@@ -47,6 +46,10 @@ export default function ReplayPage() {
   });
 
   const data = replayQuery.data;
+  // Theme and pieces follow the game that was played.
+  const look = useGameLook(data?.board_type);
+  const myPieces = look.pieceSet;
+  const rivalPieces = look.opponentPieceSet;
   const frames = useMemo(() => (data ? buildFrames(data) : []), [data]);
   const last = Math.max(0, frames.length - 1);
 

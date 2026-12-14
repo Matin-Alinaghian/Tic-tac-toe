@@ -4,6 +4,13 @@ import type { ThemeId } from '../ui/themes';
 import type { PieceSetId } from '../ui/pieces';
 
 export type MotionSetting = 'full' | 'reduced';
+
+/** A look chosen for one game. Empty fields follow the main settings. */
+export interface GameLook {
+  theme?: ThemeId;
+  pieceSet?: PieceSetId;
+  opponentPieceSet?: PieceSetId;
+}
 export type DiceSkin = 'classic' | 'gold' | 'neon';
 export type LudoPawn = 'round' | 'block' | 'gem';
 
@@ -27,6 +34,10 @@ export interface SettingsState {
   gameOrder: string[];
   /** Games the player turned off on the Play screen. */
   hiddenGames: string[];
+  /** Theme and pieces for a single game, keyed by game id. */
+  gameLooks: Record<string, GameLook>;
+  setLook(gameId: string, patch: Partial<GameLook>): void;
+  clearLook(gameId: string): void;
   set<K extends keyof SettingsState>(key: K, value: SettingsState[K]): void;
   reset(): void;
 }
@@ -48,6 +59,7 @@ const initial = {
   ludoPawn: 'round' as LudoPawn,
   gameOrder: [] as string[],
   hiddenGames: [] as string[],
+  gameLooks: {} as Record<string, GameLook>,
 };
 
 export const useSettings = create<SettingsState>()(
@@ -55,13 +67,23 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       ...initial,
       set: (key, value) => set({ [key]: value } as Partial<SettingsState>),
+      setLook: (gameId, patch) =>
+        set((state) => ({
+          gameLooks: { ...state.gameLooks, [gameId]: { ...state.gameLooks[gameId], ...patch } },
+        })),
+      clearLook: (gameId) =>
+        set((state) => {
+          const next = { ...state.gameLooks };
+          delete next[gameId];
+          return { gameLooks: next };
+        }),
       reset: () => set({ ...initial }),
     }),
     {
       name: 'tta:settings',
       version: 1,
       partialize: (state) => {
-        const { set: _set, reset: _reset, ...rest } = state;
+        const { set: _set, reset: _reset, setLook: _setLook, clearLook: _clearLook, ...rest } = state;
         return rest;
       },
     },

@@ -15,6 +15,7 @@ import { audio } from '../lib/audio';
 import { useAuth } from '../store/auth';
 import { useReducedMotion, useSettings } from '../store/settings';
 import { THEME_MAP } from '../ui/themes';
+import { useGameLook } from '../ui/gameLook';
 import type { Player } from '../game/engine';
 
 const BOARDS: Array<{ value: BoardType; label: string }> = [
@@ -34,9 +35,6 @@ export default function OnlinePage() {
   const refresh = useAuth((s) => s.refresh);
   const push = useToasts((s) => s.push);
   const reduced = useReducedMotion();
-  const theme = useSettings((s) => s.theme);
-  const myPieces = useSettings((s) => s.pieceSet);
-  const rivalPieces = useSettings((s) => s.opponentPieceSet);
   const customMarks = useSettings((s) => s.customMarks);
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -48,6 +46,11 @@ export default function OnlinePage() {
       ? (requested as BoardType)
       : 'classic3';
   });
+  // Theme and pieces follow the board in the room.
+  const look = useGameLook(board);
+  const theme = look.theme;
+  const myPieces = look.pieceSet;
+  const rivalPieces = look.opponentPieceSet;
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [queueing, setQueueing] = useState(false);
   const [joinCode, setJoinCode] = useState((params.get('room') ?? '').toUpperCase());

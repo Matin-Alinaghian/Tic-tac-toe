@@ -1,13 +1,37 @@
 import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '../app/Shell';
 import { Icon } from '../ui/icons';
 import { GAME_CATALOG } from '../game/catalog';
 import { useSettings } from '../store/settings';
+import { useAuth } from '../store/auth';
+import { PIECE_SETS, type PieceSetId } from '../ui/pieces';
+import { THEMES } from '../ui/themes';
+import { useGameLook } from '../ui/gameLook';
+import { api } from '../lib/api';
 
 export default function GameDetailPage() {
   const { id } = useParams<{ id: string }>();
   const hidden = useSettings((s) => s.hiddenGames);
   const set = useSettings((s) => s.set);
+  const setLook = useSettings((s) => s.setLook);
+  const clearLook = useSettings((s) => s.clearLook);
+  const token = useAuth((s) => s.token);
+  const look = useGameLook(id);
+  const storeQuery = useQuery({
+    queryKey: ['store'],
+    queryFn: () => api.store(token as string),
+    enabled: Boolean(token),
+  });
+  /** A look is free, owned, or unknown to the local catalogue. */
+  const canUse = (kind: 'theme' | 'piece', lookId: string) => {
+    const item = storeQuery.data?.items.find((entry) => entry.kind === kind && entry.id === lookId);
+    return !item || item.price === 0 || item.owned;
+  };
+  const locked = (kind: 'theme' | 'piece', lookId: string) => {
+    const item = storeQuery.data?.items.find((entry) => entry.kind === kind && entry.id === lookId);
+    return Boolean(item && !item.owned && item.price > 0);
+  };
   const game = GAME_CATALOG.find((entry) => entry.id === id);
 
   if (!game) {
@@ -23,6 +47,8 @@ export default function GameDetailPage() {
 
   const isHidden = hidden.includes(game.id);
   const board = game.board;
+  // Othello and Connect Four use their own discs, and Ludo uses pawns.
+  const piecesApply = ['classic3', 'classic4', 'classic5', 'ultimate'].includes(game.id);
 
   const modes = [
     {
@@ -106,6 +132,101 @@ export default function GameDetailPage() {
           ),
         )}
       </div>
+
+      <section className="tta-panel mt-4 p-4">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 font-display text-base font-semibold">
+            <Icon name="palette" size={16} style={{ color: 'var(--accent)' }} /> Look for this game
+          </h2>
+          {look.custom && (
+            <button
+              type="button"
+              onClick={() => clearLook(game.id)}
+              className="tta-btn tta-btn-ghost !px-2.5 !py-1 text-[0.7rem]"
+            >
+              <Icon name="refresh" size={12} /> Use my main look
+            </button>
+          )}
+        </div>
+        <p className="mb-3 text-xs" style={{ color: 'var(--textDim)' }}>
+          Theme and pieces chosen here apply to {game.title} only. Every other game keeps its own look.
+        </p>
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          {THEMES.map((item) => {
+            const active = look.theme === item.id;
+            const isLocked = locked('theme', item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={isLocked}
+                onClick={() => setLook(game.id, { theme: item.id })}
+                aria-pressed={active}
+                aria-label={`Use ${item.name} for ${game.title}`}
+                className="relative rounded-lg border p-2 text-left transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+                style={{
+                  borderColor: active ? 'var(--accent)' : 'var(--border)',
+                  background: item.tokens.panel,
+                }}
+              >
+                <span className="flex gap-1">
+                  {[item.tokens.bg, item.tokens.accent, item.tokens.accent2].map((color, swatch) => (
+                    <span
+                      key={`${item.id}-${swatch}`}
+                      className="h-4 w-4 rounded-full border"
+                      style={{ background: color, borderColor: 'rgba(255,255,255,0.15)' }}
+                    />
+                  ))}
+                </span>
+                <span
+                  className="mt-1.5 flex items-center gap-1 text-[0.74rem] font-semibold"
+                  style={{ color: item.tokens.text }}
+                >
+                  {item.name}
+                  {active && <Icon name="check" size={11} />}
+                  {isLocked && <Icon name="lock" size={10} />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {piecesApply && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <label className="text-[0.7rem]" style={{ color: 'var(--textDim)' }}>
+            Your pieces
+            <select
+              className="tta-input mt-1 !py-1.5 text-xs"
+              value={look.pieceSet}
+              onChange={(event) => setLook(game.id, { pieceSet: event.target.value as PieceSetId })}
+            >
+              {PIECE_SETS.filter((piece) => canUse('piece', piece.id) || piece.id === look.pieceSet).map(
+                (piece) => (
+                  <option key={piece.id} value={piece.id}>
+                    {piece.name} — {piece.hint}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <label className="text-[0.7rem]" style={{ color: 'var(--textDim)' }}>
+            Rival's pieces on your screen
+            <select
+              className="tta-input mt-1 !py-1.5 text-xs"
+              value={look.opponentPieceSet}
+              onChange={(event) => setLook(game.id, { opponentPieceSet: event.target.value as PieceSetId })}
+            >
+              {PIECE_SETS.filter(
+                (piece) => canUse('piece', piece.id) || piece.id === look.opponentPieceSet,
+              ).map((piece) => (
+                <option key={piece.id} value={piece.id}>
+                  {piece.name} — {piece.hint}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        )}
+      </section>
 
       <section className="tta-panel mt-4 flex flex-wrap items-center justify-between gap-3 p-4">
         <div>

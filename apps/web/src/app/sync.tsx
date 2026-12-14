@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { applyTheme } from '../ui/themes';
+import { applyTheme, THEME_MAP } from '../ui/themes';
 import { audio, type MusicScene } from '../lib/audio';
 import { useReducedMotion, useSettings } from '../store/settings';
+import { gameIdFromPath, useGameLook } from '../ui/gameLook';
 
-/** Applies the theme tokens and the motion preference to <html>. */
+/** Applies the theme of the open game (or the main theme) to <html>. */
 export function ThemeSync() {
-  const theme = useSettings((s) => s.theme);
+  const location = useLocation();
+  const { theme } = useGameLook(gameIdFromPath(location.pathname, location.search));
   const reduced = useReducedMotion();
 
   useEffect(() => {
@@ -31,12 +33,12 @@ export function ThemeSync() {
 
 /** Keeps the audio engine in step with settings and the current screen. */
 export function AudioSync() {
-  const theme = useSettings((s) => s.theme);
+  const location = useLocation();
+  const theme = useGameLook(gameIdFromPath(location.pathname, location.search)).theme;
   const soundEnabled = useSettings((s) => s.soundEnabled);
   const musicEnabled = useSettings((s) => s.musicEnabled);
   const sfxVolume = useSettings((s) => s.sfxVolume);
   const musicVolume = useSettings((s) => s.musicVolume);
-  const location = useLocation();
 
   useEffect(() => {
     audio.setVolumes({
@@ -55,7 +57,7 @@ export function AudioSync() {
         muted: false,
       });
       const scene = sceneFor(location.pathname);
-      if (musicEnabled) audio.setMusic(scene, moodOfTheme());
+      if (musicEnabled) audio.setMusic(scene, THEME_MAP[theme].mood);
     };
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
@@ -71,7 +73,7 @@ export function AudioSync() {
       audio.stopAll();
       return;
     }
-    audio.setMusic(scene, moodOfTheme());
+    audio.setMusic(scene, THEME_MAP[theme].mood);
   }, [location.pathname, musicEnabled, theme]);
 
   useEffect(() => {
@@ -93,17 +95,4 @@ function sceneFor(pathname: string): MusicScene {
   return 'home';
 }
 
-function moodOfTheme() {
-  const theme = useSettings.getState().theme;
-  const moods: Record<string, 'synth' | 'space' | 'soft' | 'warm' | 'pulse' | 'organic' | 'chip' | 'epic'> = {
-    cyberpunk: 'synth',
-    galaxy: 'space',
-    minimal: 'soft',
-    classic: 'warm',
-    neon: 'pulse',
-    nature: 'organic',
-    retro: 'chip',
-    fantasy: 'epic',
-  };
-  return moods[theme] ?? 'synth';
-}
+

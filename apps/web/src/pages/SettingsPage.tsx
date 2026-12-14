@@ -96,7 +96,8 @@ export default function SettingsPage() {
             </Link>
           </div>
           <p className="mb-3 text-xs" style={{ color: 'var(--textDim)' }}>
-            Applies to your screen only. Your rival keeps their own theme.
+            Applies to your screen only. Your rival keeps their own theme. Open a game and use
+            “Look for this game” to give it a theme and pieces of its own.
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {THEMES.map((item) => {

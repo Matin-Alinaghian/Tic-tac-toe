@@ -8,6 +8,7 @@ import { Icon } from '../ui/icons';
 import { api, type DailyPuzzle } from '../lib/api';
 import { useAuth } from '../store/auth';
 import { useReducedMotion, useSettings } from '../store/settings';
+import { useGameLook } from '../ui/gameLook';
 import {
   CLASSIC_RULES,
   applyMove,
@@ -76,8 +77,9 @@ function Puzzle({ puzzle }: { puzzle: DailyPuzzle }) {
   const token = useAuth((s) => s.token) as string;
   const refresh = useAuth((s) => s.refresh);
   const push = useToasts((s) => s.push);
-  const myPieces = useSettings((s) => s.pieceSet);
-  const rivalPieces = useSettings((s) => s.opponentPieceSet);
+  const look = useGameLook('classic3');
+  const myPieces = look.pieceSet;
+  const rivalPieces = look.opponentPieceSet;
   const customMarks = useSettings((s) => s.customMarks);
   const reduced = useReducedMotion();
 

@@ -13,6 +13,7 @@ import { useAuth } from '../store/auth';
 import { useProgress, XP_RULES } from '../store/progress';
 import { useReducedMotion, useSettings } from '../store/settings';
 import { THEME_MAP } from '../ui/themes';
+import { useGameLook } from '../ui/gameLook';
 import { audio } from '../lib/audio';
 import { api } from '../lib/api';
 
@@ -75,9 +76,6 @@ export default function GamePage() {
   const displayName = useProgress((s) => s.displayName);
   const push = useToasts((s) => s.push);
 
-  const theme = useSettings((s) => s.theme);
-  const myPieces = useSettings((s) => s.pieceSet);
-  const rivalPieces = useSettings((s) => s.opponentPieceSet);
   const customMarks = useSettings((s) => s.customMarks);
   const reduced = useReducedMotion();
 
@@ -85,6 +83,11 @@ export default function GamePage() {
     const requested = searchParams.get('board');
     return requested === 'othello' || requested === 'connect4' ? requested : 'classic3';
   });
+  // Theme and pieces follow the board that is on the table.
+  const look = useGameLook(boardType);
+  const theme = look.theme;
+  const myPieces = look.pieceSet;
+  const rivalPieces = look.opponentPieceSet;
   const [difficulty, setDifficulty] = useState<Difficulty>('hard');
   const [humanMark, setHumanMark] = useState<'X' | 'O'>('X');
   const [timed, setTimed] = useState(false);
