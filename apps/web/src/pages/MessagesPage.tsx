@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '../app/Shell';
 import { Avatar, EmptyState, Spinner, useToasts } from '../ui/components';
 import { Icon } from '../ui/icons';
-import { api } from '../lib/api';
+import { api, type ChatHistory } from '../lib/api';
 import { subscribeSocial } from '../lib/social';
 import { ReportDialog } from '../ui/ReportDialog';
 import { useAuth } from '../store/auth';
@@ -33,7 +33,10 @@ export default function MessagesPage() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  // Keep the view still unless the reader is at the end or just sent something.
+  const stickToBottom = useRef(true);
 
   const threadsQuery = useQuery({
     queryKey: ['chat', 'threads'],
@@ -50,15 +53,40 @@ export default function MessagesPage() {
     refetchInterval: 20_000,
   });
 
+  // A reply is added to the open thread straight away, so the page never
+  // reloads under the reader.
   useEffect(
     () =>
       subscribeSocial((event) => {
-        if (event.type !== 'message' || !username) return;
+        if (event.type !== 'message' || !username || !token) return;
         if (event.message.from.username !== username) return;
-        void queryClient.invalidateQueries({ queryKey: ['chat', 'thread', username] });
+        queryClient.setQueryData<ChatHistory>(['chat', 'thread', username], (old) => {
+          if (!old || old.messages.some((item) => item.id === event.message.id)) return old;
+          return {
+            ...old,
+            messages: [
+              ...old.messages,
+              {
+                id: event.message.id,
+                body: event.message.body,
+                from_me: false,
+                created_at: event.message.created_at,
+                read_at: null,
+              },
+            ],
+          };
+        });
+        void api
+          .markChatRead(username, token)
+          .then(() => queryClient.invalidateQueries({ queryKey: ['chat', 'threads'] }))
+          .catch(() => undefined);
       }),
-    [queryClient, username],
+    [queryClient, username, token],
   );
+
+  useEffect(() => {
+    stickToBottom.current = true;
+  }, [username]);
 
   // Opening a thread clears its unread count.
   useEffect(() => {
@@ -72,6 +100,7 @@ export default function MessagesPage() {
   }, [threadQuery.data, username, token, queryClient]);
 
   useEffect(() => {
+    if (!stickToBottom.current) return;
     bottomRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'end' });
   }, [threadQuery.data?.messages.length, reduced]);
 
@@ -104,12 +133,15 @@ export default function MessagesPage() {
     if (!body || !username) return;
     setSending(true);
     try {
-      await api.sendMessage(username, body, token);
+      const sent = await api.sendMessage(username, body, token);
       setDraft('');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['chat'] }),
-        queryClient.invalidateQueries({ queryKey: ['friend-summary'] }),
-      ]);
+      stickToBottom.current = true;
+      // Show our own message at once instead of reloading the thread.
+      queryClient.setQueryData<ChatHistory>(['chat', 'thread', username], (old) =>
+        old ? { ...old, messages: [...old.messages, sent] } : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'threads'] });
+      void queryClient.invalidateQueries({ queryKey: ['friend-summary'] });
     } catch (error) {
       push({
         title: 'Message not sent',
@@ -271,7 +303,15 @@ export default function MessagesPage() {
                 </button>
               </div>
 
-              <div className="flex-1 space-y-2 overflow-y-auto px-3 py-3" style={{ maxHeight: '52vh' }}>
+              <div
+                ref={listRef}
+                className="flex-1 space-y-2 overflow-y-auto px-3 py-3"
+                style={{ maxHeight: '52vh' }}
+                onScroll={(event) => {
+                  const el = event.currentTarget;
+                  stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                }}
+              >
                 {thread.messages.length === 0 && (
                   <p className="py-8 text-center text-xs" style={{ color: 'var(--textDim)' }}>
                     No messages yet. Say hello.

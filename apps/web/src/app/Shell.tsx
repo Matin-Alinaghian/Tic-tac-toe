@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Logo, Wordmark, Avatar, useToasts } from '../ui/components';
 import { Icon } from '../ui/icons';
@@ -32,6 +32,8 @@ export function Shell() {
   const user = useAuth((s) => s.user);
   const token = useAuth((s) => s.token);
   const navigate = useNavigate();
+  const location = useLocation();
+  const pathname = location.pathname;
   const queryClient = useQueryClient();
   const push = useToasts((s) => s.push);
   const name = user?.display_name ?? 'Guest player';
@@ -50,12 +52,17 @@ export function Shell() {
     () =>
       subscribeSocial((event) => {
         if (event.type === 'message') {
-          push({
-            title: `New message from ${event.message.from.display_name}`,
-            body: event.message.body.slice(0, 90),
-            tone: 'info',
-          });
-          audio.play('notify');
+          // No banner while that chat is open: the message is already on screen.
+          const openChat = `/messages/${encodeURIComponent(event.message.from.username)}`;
+          const reading = pathname.replace(/\/$/, '') === openChat;
+          if (!reading) {
+            push({
+              title: `New message from ${event.message.from.display_name}`,
+              body: event.message.body.slice(0, 90),
+              tone: 'info',
+            });
+            audio.play('notify');
+          }
         } else if (event.type === 'friend_request') {
           push({
             title: 'New friend request',
@@ -78,7 +85,7 @@ export function Shell() {
         void queryClient.invalidateQueries({ queryKey: ['friend-summary'] });
         void queryClient.invalidateQueries({ queryKey: ['chat'] });
       }),
-    [push, queryClient],
+    [push, queryClient, pathname],
   );
 
   const summary = useQuery({
