@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -69,8 +69,12 @@ function MotionFrame({ children }: { children: React.ReactNode }) {
 function SessionBootstrap() {
   const token = useAuth((s) => s.token);
   const refresh = useAuth((s) => s.refresh);
+  // The renew call sets a new token, so this must run once per page load.
+  const done = useRef(false);
   useEffect(() => {
-    if (token) void refresh();
+    if (!token || done.current) return;
+    done.current = true;
+    void refresh();
   }, [token, refresh]);
   return null;
 }

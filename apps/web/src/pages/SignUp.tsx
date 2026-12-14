@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AuthLayout, FieldError } from './AuthLayout';
 import { Glyph } from '../ui/pieces';
-import { useAuth } from '../store/auth';
+import { useAuth, useIsSignedIn } from '../store/auth';
 import { Icon } from '../ui/icons';
 import { Spinner } from '../ui/components';
 
@@ -27,6 +27,7 @@ function DemoBoard() {
 export default function SignUp() {
   const navigate = useNavigate();
   const { register, playAsGuest, busy, error, clearError } = useAuth();
+  const signedIn = useIsSignedIn();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,6 +37,9 @@ export default function SignUp() {
     clearError();
     if (await register(username.trim(), password, email.trim() || undefined)) navigate('/home');
   };
+
+  // Already signed in: no second account needed.
+  if (signedIn) return <Navigate to="/home" replace />;
 
   const guest = async () => {
     clearError();

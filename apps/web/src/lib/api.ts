@@ -295,6 +295,9 @@ export const api = {
 
   me: (token: string) => request<User>('/api/auth/me', { token }),
 
+  /** Fresh token for the same account, so a visit keeps the session alive. */
+  renew: (token: string) => request<AuthResponse>('/api/auth/renew', { method: 'POST', token }),
+
   updateSettings: (
     body: {
       display_name?: string;

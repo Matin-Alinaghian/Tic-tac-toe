@@ -85,8 +85,10 @@ export const useAuth = create<AuthState>()(
         const token = get().token;
         if (!token) return;
         try {
-          const user = await api.me(token);
-          set({ user });
+          // The server hands back a fresh token, so a player who keeps coming
+          // back never has to sign in again.
+          const result = await api.renew(token);
+          set({ token: result.access_token, user: result.user });
         } catch (error) {
           if (error instanceof ApiError && error.status === 401) {
             set({ token: null, user: null });

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AuthLayout, FieldError } from './AuthLayout';
 import { Glyph } from '../ui/pieces';
-import { useAuth } from '../store/auth';
+import { useAuth, useIsSignedIn } from '../store/auth';
 import { Icon } from '../ui/icons';
 import { Spinner } from '../ui/components';
 
@@ -31,6 +31,7 @@ function DemoBoard() {
 export default function SignIn() {
   const navigate = useNavigate();
   const { login, playAsGuest, busy, error, clearError } = useAuth();
+  const signedIn = useIsSignedIn();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -45,6 +46,9 @@ export default function SignIn() {
     clearError();
     if (await playAsGuest()) navigate('/home');
   };
+
+  // A player with a live session has nothing to sign in for.
+  if (signedIn) return <Navigate to="/home" replace />;
 
   return (
     <AuthLayout

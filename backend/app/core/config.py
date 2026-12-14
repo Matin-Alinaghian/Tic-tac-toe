@@ -15,7 +15,9 @@ class Settings(BaseSettings):
 
     app_env: str = "dev"
     secret_key: str = "dev-only-insecure-secret-change-me"
-    access_token_ttl_minutes: int = 60 * 24 * 7
+    # A month, and every visit renews it, so a player stays signed in until
+    # they sign out.
+    access_token_ttl_minutes: int = 60 * 24 * 30
     database_url: str = "sqlite+aiosqlite:///./data/arena.db"
     redis_url: str | None = None
     cors_origins: str = "http://127.0.0.1:5173,http://localhost:5173"

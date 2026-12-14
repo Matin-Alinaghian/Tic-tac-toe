@@ -6,6 +6,7 @@ import { Icon } from '../ui/icons';
 import { Glyph } from '../ui/pieces';
 import { THEMES } from '../ui/themes';
 import { useSettings, useReducedMotion } from '../store/settings';
+import { useIsSignedIn } from '../store/auth';
 import type { Player } from '../game/engine';
 
 const DEMO_MOVES: Array<{ index: number; mark: Player }> = [
@@ -95,6 +96,7 @@ const FEATURES = [
 export default function Landing() {
   const setSetting = useSettings((s) => s.set);
   const theme = useSettings((s) => s.theme);
+  const signedIn = useIsSignedIn();
 
   return (
     <div className="min-h-dvh">
@@ -105,11 +107,13 @@ export default function Landing() {
           <Link to="/leaderboard" className="hidden px-3 text-sm sm:block" style={{ color: 'var(--textDim)' }}>
             Leaderboard
           </Link>
-          <Link to="/signin" className="tta-btn tta-btn-ghost !py-1.5 text-xs">
-            Sign in
-          </Link>
+          {!signedIn && (
+            <Link to="/signin" className="tta-btn tta-btn-ghost !py-1.5 text-xs">
+              Sign in
+            </Link>
+          )}
           <Link to="/home" className="tta-btn tta-btn-primary !py-1.5 text-xs">
-            Play now
+            {signedIn ? 'Continue' : 'Play now'}
           </Link>
         </nav>
       </header>

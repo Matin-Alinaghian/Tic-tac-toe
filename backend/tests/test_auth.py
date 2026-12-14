@@ -51,6 +51,24 @@ def test_me_requires_token(client):
     assert client.get("/api/auth/me", headers={"Authorization": "Bearer nope"}).status_code == 401
 
 
+def test_renew_keeps_the_session_alive(client, new_user):
+    headers, user = new_user("renew")
+    renewed = client.post("/api/auth/renew", headers=headers)
+    assert renewed.status_code == 200
+    body = renewed.json()
+    assert body["user"]["id"] == user["id"]
+    # The new token works on its own, so the old one can be dropped.
+    fresh = {"Authorization": f"Bearer {body['access_token']}"}
+    assert client.get("/api/auth/me", headers=fresh).json()["username"] == user["username"]
+    assert client.post("/api/auth/renew").status_code == 401
+
+
+def test_token_lasts_a_month(client):
+    from app.core.config import settings
+
+    assert settings.access_token_ttl_minutes >= 60 * 24 * 30
+
+
 def test_guest_account_and_convert(client):
     guest = client.post("/api/auth/guest", json={"display_name": "Wanderer"})
     assert guest.status_code == 201

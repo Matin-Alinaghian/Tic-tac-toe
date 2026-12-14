@@ -135,6 +135,12 @@ async def me(user: User = Depends(current_user)) -> UserPrivate:
     return to_private(user)
 
 
+@router.post("/renew", response_model=TokenOut)
+async def renew(user: User = Depends(current_user)) -> TokenOut:
+    """Hand back a fresh token, so an active player never has to sign in again."""
+    return _token_for(user)
+
+
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(_: User = Depends(current_user)) -> None:
     """Tokens are stateless; the client drops the token. Kept for a clear API."""
